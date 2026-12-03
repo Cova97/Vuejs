@@ -107,7 +107,7 @@ function firstError(errors: ValidationErrors) {
 
 onMounted(async () => {
   try {
-    allParts.value = await partsApi.list()
+    allParts.value = await partsApi.all()
   } catch (e) {
     error.value = `No se pudieron cargar las piezas: ${e}`
   }

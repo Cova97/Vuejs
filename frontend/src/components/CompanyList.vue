@@ -1,33 +1,51 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { companiesApi } from '@/api/companies'
+import type { PageMeta } from '@/api/http'
 import type { Company } from '@/types/company'
+import PaginationBar from './PaginationBar.vue'
 
+// Solo guardamos las companies de la página actual (ya no todas).
 const companies = ref<Company[]>([])
+// Info de la página que manda Laravel: página actual, última, total...
+const meta = ref<PageMeta | null>(null)
+const page = ref(1)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const deleting = ref<number | null>(null)
 
+// Texto del buscador. Antes filtrábamos aquí en el navegador, pero ahora
+// solo tenemos UNA página: hay que pedirle a Laravel que busque en todas.
 const search = ref('')
-const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return companies.value
-  return companies.value.filter(
-    (c) => c.name.toLowerCase().includes(q) || c.rfc.toLowerCase().includes(q),
-  )
-})
 
-async function load() {
+async function load(p = page.value) {
   loading.value = true
   error.value = null
   try {
-    companies.value = await companiesApi.list()
+    const res = await companiesApi.list(p, search.value)
+
+    // Si borramos el último registro de la última página, esa página queda vacía:
+    // regresamos a la nueva última página.
+    if (res.data.length === 0 && p > 1) return load(res.meta.last_page)
+
+    companies.value = res.data
+    meta.value = res.meta
+    page.value = res.meta.current_page
   } catch (e) {
     error.value = String(e)
   } finally {
     loading.value = false
   }
 }
+
+// "Debounce": esperamos 300 ms después de la última tecla antes de buscar,
+// para no hacer una petición por cada letra que se escribe.
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(search, () => {
+  clearTimeout(timer)
+  // Al cambiar la búsqueda volvemos a la página 1.
+  timer = setTimeout(() => load(1), 300)
+})
 
 async function remove(company: Company) {
   if (!confirm(`¿Borrar ${company.name}? También se borrará su stock de piezas.`)) return
@@ -36,7 +54,8 @@ async function remove(company: Company) {
   error.value = null
   try {
     await companiesApi.remove(company.id)
-    companies.value = companies.value.filter((c) => c.id !== company.id)
+    // Recargamos la página para que el siguiente registro ocupe el lugar del borrado.
+    await load()
   } catch (e) {
     error.value = `No se pudo borrar: ${e}`
   } finally {
@@ -54,20 +73,21 @@ defineExpose({ load })
     <div class="card-header">
       <h2>
         Listado
-        <span v-if="!loading" class="badge badge-muted">{{ companies.length }}</span>
+        <span v-if="meta" class="badge badge-muted">{{ meta.total }}</span>
       </h2>
       <input v-model="search" class="input search" type="search" placeholder="Buscar por nombre o RFC..." />
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
-    <p v-if="loading" class="muted">Cargando...</p>
+    <!-- "Cargando..." solo la primera vez; al cambiar de página dejamos la tabla visible. -->
+    <p v-if="loading && !meta" class="muted">Cargando...</p>
 
-    <div v-else-if="companies.length === 0" class="empty-state">
+    <div v-else-if="companies.length === 0 && !search.trim()" class="empty-state">
       Aún no hay empresas registradas. Crea la primera con <strong>+ Nueva empresa</strong>.
     </div>
 
-    <div v-else-if="filtered.length === 0" class="empty-state">
+    <div v-else-if="companies.length === 0" class="empty-state">
       Ninguna empresa coincide con "{{ search }}".
     </div>
 
@@ -83,7 +103,7 @@ defineExpose({ load })
           </tr>
         </thead>
         <tbody>
-          <tr v-for="company in filtered" :key="company.id">
+          <tr v-for="company in companies" :key="company.id">
             <td>
               <RouterLink :to="{ name: 'companies.show', params: { id: company.id } }" class="name">
                 {{ company.name }}
@@ -117,6 +137,14 @@ defineExpose({ load })
         </tbody>
       </table>
     </div>
+
+    <!-- Solo mostramos la barra si hay más de una página. -->
+    <PaginationBar
+      v-if="meta && meta.last_page > 1"
+      :meta="meta"
+      :disabled="loading"
+      @change="load"
+    />
   </section>
 </template>
 

@@ -4,18 +4,28 @@ namespace App\Services;
 
 use App\Models\Company;
 use App\Models\Part;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 class CompanyService
 {
     /**
-     * Todas las empresas ordenadas por nombre.
-     *
-     * @return Collection<int, Company>
+     * Una página de empresas ordenadas por nombre, con buscador opcional
+     * (por nombre o RFC). Igual que PartService::paginate().
      */
-    public function list(): Collection
+    public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
     {
-        return Company::orderBy('name')->get();
+        return Company::query()
+            ->when($search, function (Builder $query, string $search) {
+                $query->where(function (Builder $q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('rfc', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     /**

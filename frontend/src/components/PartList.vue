@@ -1,37 +1,54 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { partsApi } from '@/api/parts'
+import type { PageMeta } from '@/api/http'
 import type { Part } from '@/types/part'
+import PaginationBar from './PaginationBar.vue'
 
+// Solo guardamos las parts de la página actual (ya no todas).
 const parts = ref<Part[]>([])
+// Info de la página que manda Laravel: página actual, última, total...
+const meta = ref<PageMeta | null>(null)
+const page = ref(1)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const deleting = ref<number | null>(null)
 
-// Texto del buscador. "computed" recalcula la lista filtrada cada vez que cambia.
+// Texto del buscador. Antes filtrábamos aquí en el navegador, pero ahora
+// solo tenemos UNA página: hay que pedirle a Laravel que busque en todas.
 const search = ref('')
-const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return parts.value
-  return parts.value.filter(
-    (p) => p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q),
-  )
-})
 
-// Formatea el precio como moneda: 12.5 -> "$12.50"
-const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
-
-async function load() {
+async function load(p = page.value) {
   loading.value = true
   error.value = null
   try {
-    parts.value = await partsApi.list()
+    const res = await partsApi.list(p, search.value)
+
+    // Si borramos el último registro de la última página, esa página queda vacía:
+    // regresamos a la nueva última página.
+    if (res.data.length === 0 && p > 1) return load(res.meta.last_page)
+
+    parts.value = res.data
+    meta.value = res.meta
+    page.value = res.meta.current_page
   } catch (e) {
     error.value = String(e)
   } finally {
     loading.value = false
   }
 }
+
+// Formatea el precio como moneda: 12.5 -> "$12.50"
+const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
+
+// "Debounce": esperamos 300 ms después de la última tecla antes de buscar,
+// para no hacer una petición por cada letra que se escribe.
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(search, () => {
+  clearTimeout(timer)
+  // Al cambiar la búsqueda volvemos a la página 1.
+  timer = setTimeout(() => load(1), 300)
+})
 
 async function remove(part: Part) {
   if (!confirm(`¿Borrar ${part.name}?`)) return
@@ -41,7 +58,8 @@ async function remove(part: Part) {
   try {
     await partsApi.remove(part.id)
 
-    parts.value = parts.value.filter((p) => p.id !== part.id)
+    // Recargamos la página para que el siguiente registro ocupe el lugar del borrado.
+    await load()
   } catch (e) {
     error.value = `No se pudo borrar: ${e}`
   } finally {
@@ -59,20 +77,21 @@ defineExpose({ load })
     <div class="card-header">
       <h2>
         Listado
-        <span v-if="!loading" class="badge badge-muted">{{ parts.length }}</span>
+        <span v-if="meta" class="badge badge-muted">{{ meta.total }}</span>
       </h2>
       <input v-model="search" class="input search" type="search" placeholder="Buscar por SKU o nombre..." />
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
-    <p v-if="loading" class="muted">Cargando...</p>
+    <!-- "Cargando..." solo la primera vez; al cambiar de página dejamos la tabla visible. -->
+    <p v-if="loading && !meta" class="muted">Cargando...</p>
 
-    <div v-else-if="parts.length === 0" class="empty-state">
+    <div v-else-if="parts.length === 0 && !search.trim()" class="empty-state">
       Aún no hay piezas registradas. Crea la primera con <strong>+ Nueva pieza</strong>.
     </div>
 
-    <div v-else-if="filtered.length === 0" class="empty-state">
+    <div v-else-if="parts.length === 0" class="empty-state">
       Ninguna pieza coincide con "{{ search }}".
     </div>
 
@@ -89,7 +108,7 @@ defineExpose({ load })
           </tr>
         </thead>
         <tbody>
-          <tr v-for="part in filtered" :key="part.id">
+          <tr v-for="part in parts" :key="part.id">
             <td class="mono">{{ part.sku }}</td>
             <td>
               <div class="name">{{ part.name }}</div>
@@ -124,6 +143,14 @@ defineExpose({ load })
         </tbody>
       </table>
     </div>
+
+    <!-- Solo mostramos la barra si hay más de una página. -->
+    <PaginationBar
+      v-if="meta && meta.last_page > 1"
+      :meta="meta"
+      :disabled="loading"
+      @change="load"
+    />
   </section>
 </template>
 

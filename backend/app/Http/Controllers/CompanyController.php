@@ -9,6 +9,7 @@ use App\Http\Resources\CompanyResource;
 use App\Models\Company;
 use App\Models\Part;
 use App\Services\CompanyService;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
@@ -19,11 +20,13 @@ class CompanyController extends Controller
     ) {}
 
     /**
-     * Display a listing of the resource.
+     * GET /api/companies?page=2&search=bodega
      */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return CompanyResource::collection($this->companies->list());
+        $search = $request->string('search')->trim()->value();
+
+        return CompanyResource::collection($this->companies->paginate($search));
     }
 
     /**

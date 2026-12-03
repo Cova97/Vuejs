@@ -7,6 +7,7 @@ use App\Http\Requests\UpdatePartRequest;
 use App\Http\Resources\PartResource;
 use App\Models\Part;
 use App\Services\PartService;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
@@ -21,11 +22,21 @@ class PartController extends Controller
     ) {}
 
     /**
-     * GET /api/parts
+     * GET /api/parts?page=2&search=tornillo   -> una página de piezas
+     * GET /api/parts?all=1                    -> todas (para el selector de piezas)
      */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return PartResource::collection($this->parts->list());
+        if ($request->boolean('all')) {
+            return PartResource::collection($this->parts->all());
+        }
+
+        // string('search')->trim(): lee ?search=... de la URL y le quita espacios.
+        $search = $request->string('search')->trim()->value();
+
+        // Al pasarle un paginador, el Resource agrega solo "links" y "meta"
+        // (página actual, última página, total...) además de "data".
+        return PartResource::collection($this->parts->paginate($search));
     }
 
     /**

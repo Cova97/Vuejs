@@ -1,9 +1,10 @@
 import type { Company, CompanyInput, StockInput } from '@/types/company'
-import { request, type ApiResponse } from './http'
+import { request, pageQuery, type ApiResponse, type Paginated } from './http'
 
 // Igual que partsApi, pero para /api/companies.
 export const companiesApi = {
-  list: async () => (await request<ApiResponse<Company[]>>('/api/companies')).data,
+  list: (page = 1, search = '') =>
+    request<Paginated<Company>>(`/api/companies?${pageQuery(page, search)}`),
   get: async (id: number | string) =>
     (await request<ApiResponse<Company>>(`/api/companies/${id}`)).data,
   create: async (data: CompanyInput) =>
