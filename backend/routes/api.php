@@ -1,13 +1,15 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\PartController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\PartController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+/*
+|--------------------------------------------------------------------------
+| Rutas PÚBLICAS (no piden token)
+|--------------------------------------------------------------------------
+*/
 
 Route::get('/ping', function () {
     return [
@@ -17,10 +19,27 @@ Route::get('/ping', function () {
     ];
 });
 
-Route::apiResource('parts', PartController::class);
+// throttle:5,1 = máximo 5 intentos de login por minuto (frena a quien adivina contraseñas).
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
-Route::apiResource('companies', CompanyController::class);
+/*
+|--------------------------------------------------------------------------
+| Rutas PROTEGIDAS (piden token)
+|--------------------------------------------------------------------------
+| Todo lo que está dentro del grupo pasa primero por el middleware auth:sanctum.
+| Si la petición no trae un token válido, Laravel responde 401 (Unauthenticated)
+| y nunca llega al controlador.
+*/
 
-// Stock de una pieza dentro de una empresa ("en la empresa X, la pieza Y").
-Route::put('companies/{company}/parts/{part}', [CompanyController::class, 'updateStock']);
-Route::delete('companies/{company}/parts/{part}', [CompanyController::class, 'removePart']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::apiResource('parts', PartController::class);
+
+    Route::apiResource('companies', CompanyController::class);
+
+    // Stock de una pieza dentro de una empresa ("en la empresa X, la pieza Y").
+    Route::put('companies/{company}/parts/{part}', [CompanyController::class, 'updateStock']);
+    Route::delete('companies/{company}/parts/{part}', [CompanyController::class, 'removePart']);
+});

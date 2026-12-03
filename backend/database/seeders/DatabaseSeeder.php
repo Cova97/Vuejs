@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Part;
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -17,10 +16,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // User::factory(10)->create();
-        User::firstOrCreate(
-            ['email' => 'test@example.com'],
-            ['name' => 'Test User', 'password' => 'password'],
-        );
+        // El usuario para hacer login (test@example.com / password).
+        $this->call(UserSeeder::class);
 
         // 20 piezas de prueba con datos inventados por el factory.
         Part::factory(20)->create();

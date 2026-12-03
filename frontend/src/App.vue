@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuth } from '@/stores/auth'
+import { authApi } from '@/api/auth'
 
 // Menú lateral. Para agregar una sección nueva (por ejemplo Empresas)
 // basta con crear su ruta en router/index.ts y agregar un elemento aquí.
@@ -17,10 +19,25 @@ const navItems: NavItem[] = [
 // Marca la sección activa: /parts y también /parts/5/edit iluminan "Piezas".
 const route = useRoute()
 const isActive = (item: NavItem) => !!item.to && route.path.startsWith(item.to)
+
+// Sesión: el nombre del usuario y el botón de cerrar sesión.
+const router = useRouter()
+const auth = useAuth()
+
+async function logout() {
+  try {
+    await authApi.logout()
+  } finally {
+    router.push({ name: 'login' })
+  }
+}
 </script>
 
 <template>
-  <div class="layout">
+  <!-- Las páginas públicas (el login) se muestran solas, sin menú lateral. -->
+  <RouterView v-if="route.meta.public" />
+
+  <div v-else class="layout">
     <aside class="sidebar">
       <div class="brand">
         <span class="brand-logo">VL</span>
@@ -45,6 +62,13 @@ const isActive = (item: NavItem) => !!item.to && route.path.startsWith(item.to)
           </span>
         </template>
       </nav>
+
+      <div class="session">
+        <span class="session-user" :title="auth.user.value?.email">
+          👤 {{ auth.user.value?.name }}
+        </span>
+        <button type="button" class="logout" @click="logout">Cerrar sesión</button>
+      </div>
     </aside>
 
     <main class="content">
@@ -62,6 +86,8 @@ const isActive = (item: NavItem) => !!item.to && route.path.startsWith(item.to)
 .sidebar {
   width: 230px;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--color-sidebar);
   color: var(--color-sidebar-text);
   padding: 1.25rem 0.75rem;
@@ -122,6 +148,37 @@ nav {
   letter-spacing: 0.05em;
 }
 
+/* El bloque de sesión se va hasta abajo del menú (margin-top: auto). */
+.session {
+  margin-top: auto;
+  padding: 1rem 0.5rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.session-user {
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logout {
+  background: none;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.logout:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
 .content {
   flex: 1;
   min-width: 0;
@@ -136,7 +193,7 @@ nav {
   }
   .sidebar {
     width: auto;
-    display: flex;
+    flex-direction: row;
     align-items: center;
     gap: 1rem;
     padding: 0.75rem 1rem;
@@ -146,6 +203,13 @@ nav {
   }
   nav {
     flex-direction: row;
+  }
+  .session {
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: none;
+    flex-direction: row;
+    align-items: center;
   }
   .content {
     padding: 1.25rem 1rem;

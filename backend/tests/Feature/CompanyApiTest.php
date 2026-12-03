@@ -11,6 +11,14 @@
 
 use App\Models\Company;
 use App\Models\Part;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+
+// La API ahora pide login. Antes de CADA test de este archivo "entramos"
+// con un usuario de prueba: Sanctum::actingAs hace como si ya tuviéramos token.
+beforeEach(function () {
+    Sanctum::actingAs(User::factory()->create());
+});
 
 // ---------------------------------------------------------------- Listar
 
