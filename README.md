@@ -10,6 +10,9 @@ Proyecto de aprendizaje: un pequeño **inventario de piezas por empresa** con un
 - **Empresas**: registrar, listar, editar y borrar empresas. Cada empresa tiene nombre, dirección y teléfono (opcionales) y RFC (único, de 12 o 13 caracteres).
 - **Stock por empresa**: cada empresa tiene su propio stock de cada pieza, además de un **stock mínimo**. Cuando el stock es menor que el mínimo, la pieza se marca como **bajo stock**.
 - **Cantidad total de una pieza**: ya no se escribe a mano. Se calcula sumando el stock que tiene esa pieza en todas las empresas.
+- **Paginación y búsqueda**: las listas de Piezas y Empresas muestran **10 registros por página**, con botones Anterior/Siguiente. El buscador filtra en el servidor (piezas por SKU o nombre, empresas por nombre o RFC).
+- **Login**: hay que iniciar sesión para usar la aplicación. Si no has entrado, te manda a la pantalla de login.
+- **Tests automáticos**: 39 pruebas que revisan la API solas con `php artisan test`.
 
 ## Tecnologías que estoy aprendiendo
 
@@ -25,12 +28,45 @@ Cada petición pasa por varias capas, y cada una tiene un solo trabajo:
 
 ```
 Ruta (routes/api.php)
+  → auth:sanctum  (revisa el token; si no hay o es inválido responde 401)
   → Form Request  (valida los datos; si fallan responde 422)
   → Controller    (recibe la petición y responde)
   → Service       (la lógica: guardar, buscar, calcular)
   → Model         (la tabla en la base de datos)
   → Resource      (da forma al JSON de la respuesta)
 ```
+
+### Cómo funciona el login (Laravel Sanctum con tokens)
+
+Piensa en el token como un **gafete de oficina**:
+
+1. **Entrar**: Vue manda correo y contraseña a `POST /api/login`. Si son correctos, Laravel crea un token y lo devuelve.
+2. **Usar la app**: Vue guarda el token en `localStorage` y lo manda en cada petición con el header `Authorization: Bearer <token>`.
+3. **Salir**: al cerrar sesión, `POST /api/logout` borra el token de la base de datos, así ya no sirve aunque alguien lo haya copiado.
+
+Detalles importantes:
+
+- Todas las rutas piden token, **menos** `GET /api/ping` y `POST /api/login`.
+- El login solo permite **5 intentos por minuto** (`throttle:5,1`), para frenar a quien intente adivinar contraseñas.
+- Si el correo o la contraseña están mal, responde **422** con el mismo mensaje en los dos casos (para no dar pistas).
+- Si una petición llega sin token o con uno inválido, responde **401**. En Vue, un 401 borra la sesión y te regresa al login.
+
+### Paginación y búsqueda
+
+En vez de traer todas las filas de golpe, `GET /api/parts` y `GET /api/companies` usan `paginate(10)`: devuelven 10 registros y además dos bloques extra en el JSON:
+
+- `meta`: página actual, última página, total de registros…
+- `links`: las URLs de la página anterior y siguiente.
+
+Parámetros que acepta la URL:
+
+| Parámetro | Ejemplo | Qué hace |
+| --- | --- | --- |
+| `page` | `/api/parts?page=2` | Qué página quieres |
+| `search` | `/api/companies?search=acme` | Filtra (piezas por SKU o nombre, empresas por nombre o RFC) |
+| `all` | `/api/parts?all=1` | Solo en piezas: trae **todas** sin paginar. Lo usa el selector de piezas en la pantalla de stock de una empresa |
+
+`withQueryString()` hace que los enlaces de siguiente/anterior conserven el `?search=`. En Vue, el buscador espera 300 ms después de que dejas de escribir antes de preguntar al servidor (*debounce*), y el componente `PaginationBar.vue` dibuja los botones Anterior/Siguiente.
 
 ### Base de datos
 
@@ -42,6 +78,8 @@ Ruta (routes/api.php)
 
 Una empresa tiene muchas piezas y una pieza está en muchas empresas. Por eso es una relación **muchos a muchos**, y se define con `belongsToMany(...)->withPivot('stock', 'min_stock')` en los dos modelos.
 
+Además están las tablas `users` (los usuarios que pueden entrar) y `personal_access_tokens` (los tokens de sesión que crea Sanctum).
+
 > **Cambio de diseño:** antes `parts` tenía una columna `quantity`. Se quitó con una migración que primero movió esas cantidades a una empresa llamada **"Bodega principal"** para no perder datos. Ahora `quantity` se calcula con `withSum` (la suma del stock en todas las empresas).
 
 ## Estructura
@@ -49,23 +87,25 @@ Una empresa tiene muchas piezas y una pieza está en muchas empresas. Por eso es
 ```
 Vuejs/
 ├── backend/                        # API REST en Laravel
-│   ├── app/Http/Controllers/       # PartController, CompanyController
-│   ├── app/Http/Requests/          # Validaciones (Store/UpdatePart, Store/UpdateCompany, UpdateStock)
+│   ├── app/Http/Controllers/       # AuthController, PartController, CompanyController
+│   ├── app/Http/Requests/          # Validaciones (Login, Store/UpdatePart, Store/UpdateCompany, UpdateStock)
 │   ├── app/Http/Resources/         # Forma del JSON (PartResource, CompanyResource)
 │   ├── app/Services/               # Lógica (PartService, CompanyService)
-│   ├── app/Models/                 # Part, Company
+│   ├── app/Models/                 # Part, Company, User
 │   ├── database/migrations/
-│   ├── database/factories/         # Datos falsos para pruebas (CompanyFactory...)
-│   ├── database/seeders/           # DatabaseSeeder, CompanySeeder
-│   └── routes/api.php
+│   ├── database/factories/         # Datos falsos para pruebas (PartFactory, CompanyFactory, UserFactory)
+│   ├── database/seeders/           # DatabaseSeeder, UserSeeder, CompanySeeder
+│   ├── routes/api.php              # Rutas públicas y protegidas
+│   └── tests/Feature/              # PartApiTest, CompanyApiTest, AuthApiTest
 ├── frontend/                       # SPA en Vue 3
 │   └── src/
-│       ├── api/                    # http.ts (fetch compartido), parts.ts, companies.ts
+│       ├── api/                    # http.ts (fetch compartido, manda el token), auth.ts, parts.ts, companies.ts
 │       ├── assets/main.css         # Estilos propios (botones, tarjetas, tablas, badges)
-│       ├── components/             # PartForm, PartList, CompanyForm, CompanyList, CompanyStock
-│       ├── types/                  # part.ts, company.ts
-│       ├── views/                  # Piezas y Empresas (lista, detalle, edición)
-│       └── router/
+│       ├── components/             # PartForm, PartList, CompanyForm, CompanyList, CompanyStock, PaginationBar
+│       ├── stores/auth.ts          # Quién está conectado y su token (useAuth)
+│       ├── types/                  # part.ts, company.ts, user.ts
+│       ├── views/                  # Login, Piezas y Empresas (lista, detalle, edición)
+│       └── router/                 # Rutas; las que no son públicas piden sesión
 └── docker-compose.yml              # Contenedor de MySQL
 ```
 
@@ -113,9 +153,11 @@ Luego:
 
 ```bash
 php artisan migrate
-php artisan db:seed       # crea 20 piezas y 5 empresas con stock de ejemplo
+php artisan db:seed       # crea el usuario de prueba, 20 piezas y 5 empresas con stock
 php artisan serve         # http://localhost:8000
 ```
+
+> Si ya tenías la base creada de antes, corre `php artisan migrate` otra vez para que se cree la tabla de tokens, y `php artisan db:seed --class=UserSeeder` para crear solo el usuario.
 
 ### 3. Frontend (Vue)
 
@@ -129,37 +171,73 @@ npm run dev               # http://localhost:5173
 
 Vite redirige las llamadas a `/api` hacia `http://localhost:8000`, así que no hace falta configurar nada más.
 
+### 4. Entrar
+
+Abre http://localhost:5173 y entra con el usuario de prueba:
+
+- **Correo:** `test@example.com`
+- **Contraseña:** `password`
+
+### 5. Correr los tests
+
+```bash
+cd backend
+php artisan test
+```
+
+Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se crea y se borra sola en cada prueba), así que **no tocan tu MySQL**. Además, `tests/TestCase.php` tiene un seguro: si por error los tests apuntaran a otra base que no sea SQLite en memoria, se detienen antes de borrar nada.
+
 ## Endpoints de la API
 
-### Piezas
+🔒 = pide token (`Authorization: Bearer <token>`). Sin token responde 401.
+
+### Públicos y sesión
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/api/ping` | Prueba de que la API responde |
-| GET | `/api/parts` | Listar piezas (incluye `quantity` = suma del stock) |
+| GET | `/api/ping` | Prueba de que la API responde (público) |
+| POST | `/api/login` | Body `{"email": "...", "password": "..."}`. Devuelve `{ token, user }`. Máximo 5 intentos por minuto (público) |
+| GET | `/api/user` | 🔒 Quién soy: el usuario dueño del token |
+| POST | `/api/logout` | 🔒 Borra el token actual (204) |
+
+### Piezas 🔒
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/parts` | Listar piezas, 10 por página (incluye `quantity` = suma del stock). Acepta `?page=`, `?search=` y `?all=1` |
 | POST | `/api/parts` | Crear pieza |
 | GET | `/api/parts/{id}` | Ver una pieza |
 | PUT/PATCH | `/api/parts/{id}` | Actualizar pieza |
 | DELETE | `/api/parts/{id}` | Borrar pieza |
 
-### Empresas
+### Empresas 🔒
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/api/companies` | Listar empresas |
+| GET | `/api/companies` | Listar empresas, 10 por página. Acepta `?page=` y `?search=` |
 | POST | `/api/companies` | Crear empresa (201) |
 | GET | `/api/companies/{id}` | Ver una empresa con sus piezas y stock (404 si no existe) |
 | PUT/PATCH | `/api/companies/{id}` | Actualizar empresa |
 | DELETE | `/api/companies/{id}` | Borrar empresa (204) |
 
-### Stock de una pieza en una empresa
+### Stock de una pieza en una empresa 🔒
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | PUT | `/api/companies/{company}/parts/{part}` | Poner o cambiar el stock. Body: `{"stock": 40, "min_stock": 8}` (`min_stock` es opcional). Si la pieza no estaba en la empresa, la agrega |
 | DELETE | `/api/companies/{company}/parts/{part}` | Quitar la pieza de la empresa (204). La pieza no se borra |
 
-> En PowerShell manda siempre el header `Accept: application/json`. Si no lo mandas, cuando la validación falla Laravel responde con una redirección en vez del error 422 en JSON.
+> En PowerShell manda siempre el header `Accept: application/json` y, en las rutas 🔒, el token:
+>
+> ```powershell
+> $login = Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/login `
+>   -Headers @{ Accept = 'application/json' } `
+>   -ContentType 'application/json' -Body '{"email":"test@example.com","password":"password"}'
+> $h = @{ Accept = 'application/json'; Authorization = "Bearer $($login.token)" }
+> Invoke-RestMethod -Uri http://localhost:8000/api/parts -Headers $h
+> ```
+>
+> Sobre el `Accept`: si no lo mandas, cuando la validación falla Laravel responde con una redirección en vez del error 422 en JSON.
 
 ## Pruebas que he hecho
 
@@ -191,10 +269,21 @@ Vite redirige las llamadas a `/api` hacia `http://localhost:8000`, así que no h
 | `PUT /api/companies/1/parts/3` con `{"stock":40,"min_stock":8}` | 200, stock actualizado | ✅ |
 | `PUT` con `{"stock":-5}` | 422 | ✅ |
 
+### Tests automáticos (Pest)
+
+`php artisan test` corre 39 pruebas:
+
+| Archivo | Pruebas | Qué revisa |
+| --- | --- | --- |
+| `PartApiTest.php` | 14 | Crear, listar, paginar, buscar, `?all=1`, editar y borrar piezas; validaciones (datos faltantes, SKU repetido, precio negativo); 404; que `quantity` sea la suma del stock |
+| `CompanyApiTest.php` | 15 | CRUD de empresas, RFC único y de largo correcto, paginación y búsqueda, poner/cambiar/quitar stock, que `quantity` se recalcule |
+| `AuthApiTest.php` | 8 | Login correcto, con contraseña o correo equivocados y sin datos (422); 401 sin token o con un token inventado; `/api/user`; logout que invalida el token |
+| `ExampleTest.php` (Feature y Unit) | 2 | Los ejemplos que trae Laravel |
+
 ### Frontend
 
 - `vue-tsc` (revisión de tipos de TypeScript): sin errores. ✅
-- Pantallas de Empresas (lista, detalle con stock, edición y bajo stock): **pendiente probarlas en el navegador**.
+- Pantallas de Empresas, paginación y login: **pendiente probarlas en el navegador**.
 
 ## Próximos pasos de aprendizaje
 
@@ -204,7 +293,9 @@ Vite redirige las llamadas a `/api` hacia `http://localhost:8000`, así que no h
 - [x] Separar la lógica en Services, Resources y Form Requests
 - [x] Factories y seeders
 - [x] Nuevo diseño del frontend con menú lateral y pantallas de Empresas
-- [ ] Probar las pantallas de Empresas en el navegador
-- [ ] Tests automáticos con Pest
-- [ ] Login con Laravel Sanctum
-- [ ] Paginación y búsqueda
+- [x] Paginación y búsqueda en el servidor
+- [x] Tests automáticos con Pest (39 pruebas)
+- [x] Login con Laravel Sanctum (tokens Bearer)
+- [ ] Probar en el navegador las pantallas de Empresas, la paginación y el login
+- [ ] Pantalla para registrar usuarios nuevos (ahora solo existe el de prueba)
+- [ ] Tests del frontend (por ejemplo con Vitest)
