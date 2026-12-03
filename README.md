@@ -12,7 +12,10 @@ Proyecto de aprendizaje: un pequeño **inventario de piezas por empresa** con un
 - **Cantidad total de una pieza**: ya no se escribe a mano. Se calcula sumando el stock que tiene esa pieza en todas las empresas.
 - **Paginación y búsqueda**: las listas de Piezas y Empresas muestran **10 registros por página**, con botones Anterior/Siguiente. El buscador filtra en el servidor (piezas por SKU o nombre, empresas por nombre o RFC).
 - **Login**: hay que iniciar sesión para usar la aplicación. Si no has entrado, te manda a la pantalla de login.
-- **Tests automáticos**: 39 pruebas que revisan la API solas con `php artisan test`.
+- **Movimientos de inventario**: cada entrada, salida o ajuste de stock queda anotado en un historial, con quién lo hizo y cuándo.
+- **Alertas de bajo stock**: una pantalla junta todas las piezas que están por debajo de su mínimo, y el menú muestra un número rojo con cuántas hay.
+- **Borrado seguro**: no se puede borrar una pieza o empresa que tenga stock o historial, para no perder el registro de lo que pasó.
+- **Tests automáticos**: 70 pruebas que revisan la API solas con `php artisan test`.
 
 ## Tecnologías que estoy aprendiendo
 
@@ -21,6 +24,7 @@ Proyecto de aprendizaje: un pequeño **inventario de piezas por empresa** con un
 | Backend (API) | [Laravel 13](https://laravel.com) (PHP 8.3+), Sanctum, Pest |
 | Frontend | [Vue 3](https://vuejs.org) + [Vite](https://vite.dev) + TypeScript + Vue Router (CSS propio, sin librerías de UI) |
 | Base de datos | MySQL 8.4 en [Docker](https://www.docker.com) |
+| Formato del código | [Pint](https://laravel.com/docs/pint) (PHP) y [Prettier](https://prettier.io) (Vue/TS) |
 
 ## Cómo está organizado el backend
 
@@ -50,6 +54,8 @@ Detalles importantes:
 - El login solo permite **5 intentos por minuto** (`throttle:5,1`), para frenar a quien intente adivinar contraseñas.
 - Si el correo o la contraseña están mal, responde **422** con el mismo mensaje en los dos casos (para no dar pistas).
 - Si una petición llega sin token o con uno inválido, responde **401**. En Vue, un 401 borra la sesión y te regresa al login.
+- Los tokens **caducan a las 8 horas**. Después hay que volver a entrar. Se puede cambiar con `SANCTUM_EXPIRATION` en el `.env` (en minutos).
+- Cada login crea un token nuevo, así que hay una **limpieza diaria** que borra los vencidos (`sanctum:prune-expired`, en `routes/console.php`). Para que corra sola hay que dejar abierto `php artisan schedule:work` (ver [Cómo correrlo](#cómo-correrlo-en-local)).
 
 ### Paginación y búsqueda
 
@@ -68,6 +74,42 @@ Parámetros que acepta la URL:
 
 `withQueryString()` hace que los enlaces de siguiente/anterior conserven el `?search=`. En Vue, el buscador espera 300 ms después de que dejas de escribir antes de preguntar al servidor (*debounce*), y el componente `PaginationBar.vue` dibuja los botones Anterior/Siguiente.
 
+Las listas de Piezas y Empresas hacían lo mismo (buscador, página actual, cargar datos), así que esa lógica vive en un solo lugar: el *composable* `src/composables/usePaginatedSearch.ts`. Un composable es una función de Vue que se puede reusar en varios componentes.
+
+### Movimientos de inventario
+
+Antes el stock solo se sobrescribía y no quedaba rastro. Ahora cada cambio se guarda en la tabla `stock_movements`, como un **kardex**:
+
+| Tipo | Qué hace | Ejemplo |
+| --- | --- | --- |
+| `entrada` | Suma al stock (llegó mercancía) | Stock 10, entrada de 5 → 15 |
+| `salida` | Resta del stock (se usó o vendió) | Stock 15, salida de 3 → 12 |
+| `ajuste` | Pone el stock en un número exacto (conteo físico) | Stock 12, ajuste a 11 → 11 |
+
+Cada movimiento guarda la pieza, la empresa, **quién** lo hizo (el usuario del token), **cuándo**, cuánto cambió, cómo quedó el stock (`stock_after`) y una nota opcional.
+
+Reglas importantes:
+
+- **Todo o nada**: cambiar el stock y anotar el movimiento pasa dentro de una **transacción** (`DB::transaction`). Si algo falla, no se guarda ninguna de las dos cosas.
+- **Sin choques**: la fila del stock se bloquea mientras se calcula (`lockForUpdate`), para que dos personas que registran una salida al mismo tiempo no partan del mismo número.
+- **Sin stock negativo**: si intentas sacar más de lo que hay, responde **422** con "Stock insuficiente: solo hay N en esta empresa".
+- **El historial siempre cuadra**: si cambias el stock a mano en la tabla de una empresa, o quitas una pieza que aún tenía stock, también se anota un `ajuste` automático.
+
+En Vue, cada fila del stock de una empresa tiene botones **+ Entrada** y **− Salida**. El historial (componente `MovementHistory.vue`) aparece paginado en el detalle de cada empresa y en la edición de cada pieza.
+
+### Alertas de bajo stock
+
+Una pieza está en **bajo stock** cuando, en una empresa, `stock < min_stock`. La API las junta todas:
+
+- `GET /api/stock-alerts` lista las alertas (10 por página), ordenadas por las que más faltan primero. Acepta `?company_id=` para ver solo una empresa.
+- `GET /api/stock-alerts/summary` devuelve el total y cuántas alertas tiene cada empresa: `{ "total": 4, "companies": [{ "id": 1, "name": "...", "alerts": 3 }] }`.
+
+En Vue, la pantalla **Alertas** (`/alerts`) muestra la lista, y el menú lateral tiene un **badge rojo** con el total que se actualiza al cambiar de pantalla. Desde una alerta puedes ir directo a registrar una entrada en esa empresa.
+
+### Borrar piezas y empresas
+
+Si una pieza o empresa **tiene stock o movimientos en el historial**, borrarla responde **422** con un mensaje que explica por qué. Es así a propósito: si se borrara, también se perdería su historial. Para una pieza que ya no se usa, lo recomendado es marcarla como **inactiva**. Las que no tienen nada se borran normal (204).
+
 ### Base de datos
 
 | Tabla | Para qué sirve |
@@ -75,6 +117,7 @@ Parámetros que acepta la URL:
 | `parts` | Las piezas (sku, name, description, price, active) |
 | `companies` | Las empresas (name, address, phone, rfc) |
 | `company_part` | Tabla intermedia: qué pieza tiene cada empresa, con `stock` y `min_stock`. Una pieza no puede repetirse en la misma empresa (unique `company_id + part_id`) |
+| `stock_movements` | El historial: cada entrada, salida o ajuste (type, quantity, stock_after, note), con `part_id`, `company_id` y `user_id` |
 
 Una empresa tiene muchas piezas y una pieza está en muchas empresas. Por eso es una relación **muchos a muchos**, y se define con `belongsToMany(...)->withPivot('stock', 'min_stock')` en los dos modelos.
 
@@ -87,24 +130,27 @@ Además están las tablas `users` (los usuarios que pueden entrar) y `personal_a
 ```
 Vuejs/
 ├── backend/                        # API REST en Laravel
-│   ├── app/Http/Controllers/       # AuthController, PartController, CompanyController
-│   ├── app/Http/Requests/          # Validaciones (Login, Store/UpdatePart, Store/UpdateCompany, UpdateStock)
-│   ├── app/Http/Resources/         # Forma del JSON (PartResource, CompanyResource)
-│   ├── app/Services/               # Lógica (PartService, CompanyService)
-│   ├── app/Models/                 # Part, Company, User
+│   ├── app/Enums/                  # StockMovementType (entrada, salida, ajuste)
+│   ├── app/Http/Controllers/       # Auth, Part, Company, StockMovement, StockAlert
+│   ├── app/Http/Requests/          # Validaciones (Login, Store/UpdatePart, Store/UpdateCompany, UpdateStock, StoreStockMovement)
+│   ├── app/Http/Resources/         # Forma del JSON (Part, Company, StockMovement, StockAlert)
+│   ├── app/Services/               # Lógica (PartService, CompanyService, StockMovementService, StockAlertService)
+│   ├── app/Models/                 # Part, Company, StockMovement, User
 │   ├── database/migrations/
-│   ├── database/factories/         # Datos falsos para pruebas (PartFactory, CompanyFactory, UserFactory)
+│   ├── database/factories/         # Datos falsos para pruebas
 │   ├── database/seeders/           # DatabaseSeeder, UserSeeder, CompanySeeder
 │   ├── routes/api.php              # Rutas públicas y protegidas
-│   └── tests/Feature/              # PartApiTest, CompanyApiTest, AuthApiTest
+│   ├── routes/console.php          # Tareas programadas (limpieza de tokens)
+│   └── tests/Feature/              # Part, Company, Auth, StockMovement y StockAlert
 ├── frontend/                       # SPA en Vue 3
 │   └── src/
-│       ├── api/                    # http.ts (fetch compartido, manda el token), auth.ts, parts.ts, companies.ts
+│       ├── api/                    # http.ts (fetch compartido, manda el token), auth, parts, companies, movements, alerts
 │       ├── assets/main.css         # Estilos propios (botones, tarjetas, tablas, badges)
-│       ├── components/             # PartForm, PartList, CompanyForm, CompanyList, CompanyStock, PaginationBar
-│       ├── stores/auth.ts          # Quién está conectado y su token (useAuth)
-│       ├── types/                  # part.ts, company.ts, user.ts
-│       ├── views/                  # Login, Piezas y Empresas (lista, detalle, edición)
+│       ├── components/             # PartForm, PartList, CompanyForm, CompanyList, CompanyStock, MovementHistory, PaginationBar
+│       ├── composables/            # usePaginatedSearch (lista paginada + buscador)
+│       ├── stores/                 # auth.ts (sesión) y alerts.ts (número de alertas del menú)
+│       ├── types/                  # part, company, user, movement, alert
+│       ├── views/                  # Login, Piezas, Empresas (lista, detalle, edición) y Alertas
 │       └── router/                 # Rutas; las que no son públicas piden sesión
 └── docker-compose.yml              # Contenedor de MySQL
 ```
@@ -157,7 +203,15 @@ php artisan db:seed       # crea el usuario de prueba, 20 piezas y 5 empresas co
 php artisan serve         # http://localhost:8000
 ```
 
-> Si ya tenías la base creada de antes, corre `php artisan migrate` otra vez para que se cree la tabla de tokens, y `php artisan db:seed --class=UserSeeder` para crear solo el usuario.
+> Si ya tenías la base creada de antes, **corre `php artisan migrate` otra vez**: así se crean las tablas nuevas (`stock_movements`) y se aplican los cambios. No borra tus datos. Si te falta el usuario de prueba, `php artisan db:seed --class=UserSeeder` crea solo ese.
+
+Opcional, en otra terminal, para que se borren solos los tokens vencidos cada día:
+
+```bash
+php artisan schedule:work
+```
+
+Si no lo dejas corriendo, la app funciona igual; solo se van acumulando tokens viejos en la tabla.
 
 ### 3. Frontend (Vue)
 
@@ -185,7 +239,19 @@ cd backend
 php artisan test
 ```
 
-Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se crea y se borra sola en cada prueba), así que **no tocan tu MySQL**. Además, `tests/TestCase.php` tiene un seguro: si por error los tests apuntaran a otra base que no sea SQLite en memoria, se detienen antes de borrar nada.
+Deben pasar las **70 pruebas**. Corren en una base **SQLite en memoria** (se crea y se borra sola en cada prueba), así que **no tocan tu MySQL**. Además, `tests/TestCase.php` tiene un seguro: si por error los tests apuntaran a otra base que no sea SQLite en memoria, se detienen antes de borrar nada.
+
+### 6. Dar formato al código (opcional)
+
+```bash
+cd backend
+vendor/bin/pint            # acomoda el PHP al estilo de Laravel
+
+cd ../frontend
+npx prettier --write src --no-semi --single-quote --print-width 100
+```
+
+Prettier no está instalado en el proyecto; `npx` lo descarga al momento.
 
 ## Endpoints de la API
 
@@ -208,7 +274,8 @@ Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se cre
 | POST | `/api/parts` | Crear pieza |
 | GET | `/api/parts/{id}` | Ver una pieza |
 | PUT/PATCH | `/api/parts/{id}` | Actualizar pieza |
-| DELETE | `/api/parts/{id}` | Borrar pieza |
+| DELETE | `/api/parts/{id}` | Borrar pieza (204). Si tiene stock o historial responde **422** |
+| GET | `/api/parts/{id}/movements` | Historial de la pieza en todas las empresas, 10 por página |
 
 ### Empresas 🔒
 
@@ -218,14 +285,23 @@ Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se cre
 | POST | `/api/companies` | Crear empresa (201) |
 | GET | `/api/companies/{id}` | Ver una empresa con sus piezas y stock (404 si no existe) |
 | PUT/PATCH | `/api/companies/{id}` | Actualizar empresa |
-| DELETE | `/api/companies/{id}` | Borrar empresa (204) |
+| DELETE | `/api/companies/{id}` | Borrar empresa (204). Si tiene stock o historial responde **422** |
+| GET | `/api/companies/{id}/movements` | Historial de la empresa, 10 por página. Acepta `?part_id=` para ver una sola pieza |
 
 ### Stock de una pieza en una empresa 🔒
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| PUT | `/api/companies/{company}/parts/{part}` | Poner o cambiar el stock. Body: `{"stock": 40, "min_stock": 8}` (`min_stock` es opcional). Si la pieza no estaba en la empresa, la agrega |
-| DELETE | `/api/companies/{company}/parts/{part}` | Quitar la pieza de la empresa (204). La pieza no se borra |
+| PUT | `/api/companies/{company}/parts/{part}` | Poner o cambiar el stock. Body: `{"stock": 40, "min_stock": 8}` (`min_stock` es opcional). Si la pieza no estaba en la empresa, la agrega. Si el stock cambia, anota un `ajuste` |
+| DELETE | `/api/companies/{company}/parts/{part}` | Quitar la pieza de la empresa (204). La pieza no se borra. Si aún tenía stock, anota un `ajuste` a 0 |
+| POST | `/api/companies/{company}/parts/{part}/movements` | Registrar un movimiento (201). Body: `{"type": "entrada", "quantity": 5, "note": "Compra"}`. `type` es `entrada`, `salida` o `ajuste`; `note` es opcional. Una salida mayor al stock responde 422 |
+
+### Alertas de bajo stock 🔒
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/stock-alerts` | Piezas con `stock < min_stock`, 10 por página, las que más faltan primero. Acepta `?company_id=` y `?page=` |
+| GET | `/api/stock-alerts/summary` | Total de alertas y cuántas tiene cada empresa |
 
 > En PowerShell manda siempre el header `Accept: application/json` y, en las rutas 🔒, el token:
 >
@@ -271,13 +347,15 @@ Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se cre
 
 ### Tests automáticos (Pest)
 
-`php artisan test` corre 39 pruebas:
+`php artisan test` corre 70 pruebas:
 
 | Archivo | Pruebas | Qué revisa |
 | --- | --- | --- |
-| `PartApiTest.php` | 14 | Crear, listar, paginar, buscar, `?all=1`, editar y borrar piezas; validaciones (datos faltantes, SKU repetido, precio negativo); 404; que `quantity` sea la suma del stock |
-| `CompanyApiTest.php` | 15 | CRUD de empresas, RFC único y de largo correcto, paginación y búsqueda, poner/cambiar/quitar stock, que `quantity` se recalcule |
-| `AuthApiTest.php` | 8 | Login correcto, con contraseña o correo equivocados y sin datos (422); 401 sin token o con un token inventado; `/api/user`; logout que invalida el token |
+| `PartApiTest.php` | 16 | Crear, listar, paginar, buscar, `?all=1`, editar y borrar piezas; validaciones (datos faltantes, SKU repetido, precio negativo); 404; que `quantity` sea la suma del stock; que no se borre una pieza con stock o historial |
+| `CompanyApiTest.php` | 17 | CRUD de empresas, RFC único y de largo correcto, paginación y búsqueda, poner/cambiar/quitar stock, que `quantity` se recalcule; que no se borre una empresa con stock o historial |
+| `AuthApiTest.php` | 9 | Login correcto, con contraseña o correo equivocados y sin datos (422); 401 sin token o con un token inventado; `/api/user`; logout que invalida el token; que los tokens caduquen |
+| `StockMovementApiTest.php` | 16 | Entradas, salidas y ajustes; que no quede stock negativo; quién hizo el movimiento; que editar o quitar stock anote un ajuste; historial por empresa y por pieza |
+| `StockAlertApiTest.php` | 10 | Que solo salgan las piezas bajo el mínimo, el orden, el filtro `?company_id=` y el resumen |
 | `ExampleTest.php` (Feature y Unit) | 2 | Los ejemplos que trae Laravel |
 
 ### Frontend
@@ -294,8 +372,14 @@ Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se cre
 - [x] Factories y seeders
 - [x] Nuevo diseño del frontend con menú lateral y pantallas de Empresas
 - [x] Paginación y búsqueda en el servidor
-- [x] Tests automáticos con Pest (39 pruebas)
+- [x] Tests automáticos con Pest (70 pruebas)
 - [x] Login con Laravel Sanctum (tokens Bearer)
 - [x] Probar en el navegador las pantallas de Empresas, la paginación y el login
+- [x] Movimientos de inventario (entradas, salidas, ajustes e historial)
+- [x] Alertas de bajo stock con su pantalla y badge en el menú
+- [x] Revisión del código: borrado seguro, tokens que caducan, limpieza de comentarios, Pint y Prettier
+- [ ] **Desactivar en vez de borrar** piezas y empresas (que se oculten pero conserven su historial)
+- [ ] **Roles** de usuario (por ejemplo, quién puede borrar o hacer ajustes)
+- [ ] **Exportar a Excel** el inventario, el historial o las alertas
 - [ ] Pantalla para registrar usuarios nuevos (ahora solo existe el de prueba)
 - [ ] Tests del frontend (por ejemplo con Vitest)
