@@ -296,6 +296,6 @@ Deben pasar las **39 pruebas**. Corren en una base **SQLite en memoria** (se cre
 - [x] Paginación y búsqueda en el servidor
 - [x] Tests automáticos con Pest (39 pruebas)
 - [x] Login con Laravel Sanctum (tokens Bearer)
-- [ ] Probar en el navegador las pantallas de Empresas, la paginación y el login
+- [x] Probar en el navegador las pantallas de Empresas, la paginación y el login
 - [ ] Pantalla para registrar usuarios nuevos (ahora solo existe el de prueba)
 - [ ] Tests del frontend (por ejemplo con Vitest)
