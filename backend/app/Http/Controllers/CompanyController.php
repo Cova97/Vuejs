@@ -84,9 +84,10 @@ class CompanyController extends Controller
      * DELETE /api/companies/{company}/parts/{part}
      * Quita la pieza de la empresa (la pieza sigue existiendo).
      */
-    public function removePart(Company $company, Part $part): Response
+    public function removePart(Request $request, Company $company, Part $part): Response
     {
-        $this->companies->removePart($company, $part);
+        // Pasamos el usuario para que el movimiento (si había stock) quede a su nombre.
+        $this->companies->removePart($company, $part, $request->user());
 
         return response()->noContent();
     }

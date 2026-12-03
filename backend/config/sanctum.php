@@ -50,7 +50,10 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Minutos que dura un token de login. 60 * 8 = 8 horas (una jornada de trabajo).
+    // Después de eso la API responde 401 y el frontend manda al login.
+    // Se puede cambiar sin tocar código con SANCTUM_EXPIRATION en el .env.
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 8),
 
     /*
     |--------------------------------------------------------------------------

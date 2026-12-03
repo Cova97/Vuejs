@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { partsApi } from '@/api/parts'
-import type { PageMeta } from '@/api/http'
+import { ValidationError, type PageMeta } from '@/api/http'
 import type { Part } from '@/types/part'
 import PaginationBar from './PaginationBar.vue'
 
@@ -61,7 +61,11 @@ async function remove(part: Part) {
     // Recargamos la página para que el siguiente registro ocupe el lugar del borrado.
     await load()
   } catch (e) {
-    error.value = `No se pudo borrar: ${e}`
+    // 422 = Laravel no dejó borrarla (tiene stock o historial): mostramos su mensaje.
+    error.value =
+      e instanceof ValidationError
+        ? (Object.values(e.errors)[0]?.[0] ?? 'No se pudo borrar.')
+        : `No se pudo borrar: ${e}`
   } finally {
     deleting.value = null
   }

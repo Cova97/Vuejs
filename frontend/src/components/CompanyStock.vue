@@ -41,12 +41,27 @@ const lowCount = computed(() => rows.value.filter(isLow).length)
 const drafts = reactive<Record<number, { stock: number; min_stock: number }>>({})
 const savingId = ref<number | null>(null)
 
-// Cada vez que llegan piezas nuevas de la API, reiniciamos los borradores.
+// Cada vez que llegan piezas nuevas de la API, actualizamos los borradores.
+// "oldList" son las piezas como estaban ANTES de este cambio. Si el borrador de una fila
+// es distinto de su valor viejo, el usuario la estaba editando y no ha guardado:
+// esa la respetamos. Las demás (y las filas nuevas) toman el valor que mandó la API.
 watch(
   rows,
-  (list) => {
-    for (const key of Object.keys(drafts)) delete drafts[Number(key)]
-    for (const r of list) drafts[r.id] = { stock: r.stock, min_stock: r.min_stock }
+  (list, oldList) => {
+    const previous = new Map((oldList ?? []).map((r) => [r.id, r]))
+    const ids = new Set(list.map((r) => r.id))
+
+    // Filas que ya no existen (por ejemplo, la pieza se quitó): borramos su borrador.
+    for (const key of Object.keys(drafts)) {
+      if (!ids.has(Number(key))) delete drafts[Number(key)]
+    }
+
+    for (const r of list) {
+      const d = drafts[r.id]
+      const old = previous.get(r.id)
+      const editing = !!d && !!old && (d.stock !== old.stock || d.min_stock !== old.min_stock)
+      if (!editing) drafts[r.id] = { stock: r.stock, min_stock: r.min_stock }
+    }
   },
   { immediate: true },
 )

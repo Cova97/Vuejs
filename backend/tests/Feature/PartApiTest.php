@@ -164,6 +164,31 @@ test('borra una pieza (204)', function () {
     $this->assertDatabaseMissing('parts', ['id' => $part->id]);
 });
 
+test('no borra una pieza que tiene stock en alguna empresa (422)', function () {
+    $part = Part::factory()->create();
+    Company::factory()->create()->parts()->attach($part->id, ['stock' => 5]);
+
+    $this->deleteJson("/api/parts/{$part->id}")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('part');
+
+    $this->assertDatabaseHas('parts', ['id' => $part->id]);
+});
+
+test('no borra una pieza que tiene historial de movimientos (422)', function () {
+    $part = Part::factory()->create();
+    $company = Company::factory()->create();
+
+    $this->postJson("/api/companies/{$company->id}/parts/{$part->id}/movements", ['type' => 'entrada', 'quantity' => 3]);
+    $this->postJson("/api/companies/{$company->id}/parts/{$part->id}/movements", ['type' => 'salida', 'quantity' => 3]);
+
+    $this->deleteJson("/api/parts/{$part->id}")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('part');
+
+    $this->assertDatabaseHas('parts', ['id' => $part->id]);
+});
+
 test('borrar una pieza que no existe responde 404', function () {
     $this->deleteJson('/api/parts/9999')->assertNotFound();
 });

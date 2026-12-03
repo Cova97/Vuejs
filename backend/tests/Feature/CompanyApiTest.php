@@ -117,10 +117,10 @@ test('actualiza una empresa', function () {
 
 // ---------------------------------------------------------------- Borrar
 
-test('borra una empresa y también sus filas de stock (204)', function () {
+test('borra una empresa sin stock ni historial, y también sus filas de stock (204)', function () {
     $company = Company::factory()->create();
     $part = Part::factory()->create();
-    $company->parts()->attach($part->id, ['stock' => 5]);
+    $company->parts()->attach($part->id, ['stock' => 0]);
 
     $this->deleteJson("/api/companies/{$company->id}")
         ->assertNoContent();
@@ -130,6 +130,33 @@ test('borra una empresa y también sus filas de stock (204)', function () {
     $this->assertDatabaseMissing('company_part', ['company_id' => $company->id]);
     // ...pero la pieza sigue existiendo.
     $this->assertDatabaseHas('parts', ['id' => $part->id]);
+});
+
+test('no borra una empresa que tiene stock (422)', function () {
+    $company = Company::factory()->create();
+    $part = Part::factory()->create();
+    $company->parts()->attach($part->id, ['stock' => 5]);
+
+    $this->deleteJson("/api/companies/{$company->id}")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('company');
+
+    $this->assertDatabaseHas('companies', ['id' => $company->id]);
+});
+
+test('no borra una empresa que tiene historial de movimientos (422)', function () {
+    $company = Company::factory()->create();
+    $part = Part::factory()->create();
+
+    // Una entrada y luego una salida: el stock queda en 0, pero hay historial.
+    $this->postJson("/api/companies/{$company->id}/parts/{$part->id}/movements", ['type' => 'entrada', 'quantity' => 3]);
+    $this->postJson("/api/companies/{$company->id}/parts/{$part->id}/movements", ['type' => 'salida', 'quantity' => 3]);
+
+    $this->deleteJson("/api/companies/{$company->id}")
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('company');
+
+    $this->assertDatabaseCount('stock_movements', 2);
 });
 
 // ---------------------------------------------------------------- Stock

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { companiesApi } from '@/api/companies'
-import type { PageMeta } from '@/api/http'
+import { ValidationError, type PageMeta } from '@/api/http'
 import type { Company } from '@/types/company'
 import PaginationBar from './PaginationBar.vue'
 
@@ -48,7 +48,7 @@ watch(search, () => {
 })
 
 async function remove(company: Company) {
-  if (!confirm(`¿Borrar ${company.name}? También se borrará su stock de piezas.`)) return
+  if (!confirm(`¿Borrar ${company.name}?`)) return
 
   deleting.value = company.id
   error.value = null
@@ -57,7 +57,11 @@ async function remove(company: Company) {
     // Recargamos la página para que el siguiente registro ocupe el lugar del borrado.
     await load()
   } catch (e) {
-    error.value = `No se pudo borrar: ${e}`
+    // 422 = Laravel no dejó borrarla (tiene stock o historial): mostramos su mensaje.
+    error.value =
+      e instanceof ValidationError
+        ? (Object.values(e.errors)[0]?.[0] ?? 'No se pudo borrar.')
+        : `No se pudo borrar: ${e}`
   } finally {
     deleting.value = null
   }

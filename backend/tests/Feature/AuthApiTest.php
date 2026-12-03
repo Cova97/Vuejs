@@ -108,3 +108,20 @@ test('el logout borra el token y ya no sirve', function () {
 
     $this->withToken($token)->getJson('/api/parts')->assertUnauthorized();
 });
+
+test('el token caduca a las 8 horas', function () {
+    $token = $this->postJson('/api/login', [
+        'email' => 'cova@example.com',
+        'password' => 'secreto123',
+    ])->json('token');
+
+    // Recién creado sí sirve.
+    $this->withToken($token)->getJson('/api/user')->assertOk();
+
+    // travel() "adelanta el reloj" dentro del test: 8 horas y 1 minuto después...
+    $this->travel(8 * 60 + 1)->minutes();
+    $this->app['auth']->forgetGuards();
+
+    // ...el token ya no sirve.
+    $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
+});

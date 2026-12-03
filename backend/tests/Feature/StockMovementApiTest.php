@@ -227,3 +227,31 @@ test('los movimientos piden login (401)', function () {
     $this->postJson(movementUrl($this->company, $this->part), ['type' => 'entrada', 'quantity' => 1])
         ->assertUnauthorized();
 });
+
+// ---------------------------------------------------------------- Quitar pieza de la empresa
+
+test('quitar una pieza con stock lo anota como ajuste a 0', function () {
+    $this->company->parts()->attach($this->part->id, ['stock' => 50]);
+
+    $this->deleteJson("/api/companies/{$this->company->id}/parts/{$this->part->id}")
+        ->assertNoContent();
+
+    $this->assertDatabaseHas('stock_movements', [
+        'company_id' => $this->company->id,
+        'part_id' => $this->part->id,
+        'user_id' => $this->user->id,
+        'type' => 'ajuste',
+        'quantity' => -50,
+        'stock_after' => 0,
+        'note' => 'Pieza quitada de la empresa',
+    ]);
+});
+
+test('quitar una pieza sin stock no anota ningún movimiento', function () {
+    $this->company->parts()->attach($this->part->id, ['stock' => 0]);
+
+    $this->deleteJson("/api/companies/{$this->company->id}/parts/{$this->part->id}")
+        ->assertNoContent();
+
+    expect(StockMovement::count())->toBe(0);
+});

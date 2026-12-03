@@ -6,6 +6,7 @@ use App\Models\Part;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Lógica de negocio de las piezas.
@@ -98,10 +99,23 @@ class PartService
     }
 
     /**
-     * Borra una pieza.
+     * Borra una pieza, pero SOLO si no tiene stock ni historial.
+     *
+     * Si la borráramos, se perdería su historial de movimientos (y su stock).
+     * En ese caso respondemos 422 y sugerimos marcarla como inactiva.
      */
     public function delete(Part $part): void
     {
+        // wherePivot filtra por una columna de la tabla pivote (company_part).
+        $hasStock = $part->companies()->wherePivot('stock', '>', 0)->exists();
+        $hasHistory = $part->stockMovements()->exists();
+
+        if ($hasStock || $hasHistory) {
+            throw ValidationException::withMessages([
+                'part' => 'No se puede borrar: la pieza tiene stock o movimientos en el historial. Mejor márcala como inactiva.',
+            ]);
+        }
+
         $part->delete();
     }
 }
