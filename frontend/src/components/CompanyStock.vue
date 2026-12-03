@@ -7,13 +7,27 @@ import { ValidationError } from '@/api/http'
 import type { Company, CompanyPart } from '@/types/company'
 import type { Part, ValidationErrors } from '@/types/part'
 import type { MovementType } from '@/types/movement'
+import { useAlerts } from '@/stores/alerts'
 
 // defineModel = "v-model" del componente: el padre le pasa la empresa
 // y cuando aquí la reemplazamos, el padre recibe la versión nueva automáticamente.
 const company = defineModel<Company>({ required: true })
 
+// Id de una pieza cuyo panel de "Registrar entrada" hay que abrir al cargar
+// (lo manda CompanyDetailView cuando venimos de la pantalla de Alertas).
+const props = defineProps<{ openEntryFor?: number | null }>()
+
+// Cada vez que cambia el stock, actualizamos el contador de alertas del menú.
+const { refresh: refreshAlerts } = useAlerts()
+
 // Avisamos al padre cada vez que el stock cambia, para que recargue el historial.
 const emit = defineEmits<{ moved: [] }>()
+
+// Un solo lugar para "el stock cambió": recargar historial (padre) y contador de alertas.
+function afterStockChange() {
+  emit('moved')
+  refreshAlerts()
+}
 
 const rows = computed(() => company.value.parts ?? [])
 const error = ref<string | null>(null)
@@ -49,7 +63,7 @@ async function saveRow(row: CompanyPart) {
   error.value = null
   try {
     company.value = await companiesApi.setStock(company.value.id, row.id, d)
-    emit('moved') // si cambió el stock, Laravel lo anotó como "ajuste"
+    afterStockChange() // si cambió el stock, Laravel lo anotó como "ajuste"
   } catch (e) {
     error.value = e instanceof ValidationError ? firstError(e.errors) : String(e)
   } finally {
@@ -66,6 +80,7 @@ async function removeRow(row: CompanyPart) {
     await companiesApi.removePart(company.value.id, row.id)
     // La API responde 204 (sin cuerpo), así que quitamos la fila nosotros.
     company.value = { ...company.value, parts: rows.value.filter((p) => p.id !== row.id) }
+    refreshAlerts() // si esa pieza tenía alerta, ya no cuenta
   } catch (e) {
     error.value = `No se pudo quitar: ${e}`
   } finally {
@@ -99,7 +114,7 @@ async function addPart() {
       min_stock: newRow.min_stock,
     })
     Object.assign(newRow, { part_id: null, stock: 0, min_stock: 0 })
-    emit('moved')
+    afterStockChange()
   } catch (e) {
     if (e instanceof ValidationError) addErrors.value = e.errors
     else error.value = String(e)
@@ -130,6 +145,22 @@ function closeMovement() {
   movement.row = null
 }
 
+// Si nos pidieron abrir la entrada de una pieza (venimos de Alertas), la abrimos
+// UNA sola vez, proponiendo como cantidad lo que le falta para llegar al mínimo.
+let entryOpened = false
+watch(
+  rows,
+  (list) => {
+    if (entryOpened || !props.openEntryFor) return
+    const row = list.find((r) => r.id === props.openEntryFor)
+    if (!row) return
+    entryOpened = true
+    openMovement(row, 'entrada')
+    movement.quantity = Math.max(row.min_stock - row.stock, 1)
+  },
+  { immediate: true },
+)
+
 async function saveMovement() {
   if (!movement.row) return
   moving.value = true
@@ -144,7 +175,7 @@ async function saveMovement() {
     // Volvemos a pedir la empresa para ver el stock nuevo en la tabla.
     company.value = await companiesApi.get(company.value.id)
     closeMovement()
-    emit('moved')
+    afterStockChange()
   } catch (e) {
     if (e instanceof ValidationError) moveErrors.value = e.errors
     else error.value = String(e)

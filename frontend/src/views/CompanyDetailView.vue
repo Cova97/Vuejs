@@ -18,6 +18,9 @@ const error = ref<string | null>(null)
 // MovementHistory (que lo está vigilando) vuelve a cargar el historial.
 const historyKey = ref(0)
 
+// ?entrada=5 en la URL -> 5 (número). Si no viene, null.
+const entryPartId = route.query.entrada ? Number(route.query.entrada) : null
+
 onMounted(async () => {
   try {
     // GET /api/companies/{id} ya trae las piezas con su stock.
@@ -69,7 +72,11 @@ onMounted(async () => {
     </div>
 
     <!-- v-model: CompanyStock puede reemplazar "company" cuando cambia el stock -->
-    <CompanyStock v-model="company" @moved="historyKey++" />
+    <!--
+      open-entry-for: si venimos de la pantalla de Alertas (?entrada=5),
+      CompanyStock abre solo el panel de "Registrar entrada" de esa pieza.
+    -->
+    <CompanyStock v-model="company" :open-entry-for="entryPartId" @moved="historyKey++" />
 
     <MovementHistory :company-id="company.id" :reload-key="historyKey" />
   </template>

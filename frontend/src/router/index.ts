@@ -6,6 +6,7 @@ import PartEditView from '../views/PartEditView.vue'
 import CompaniesView from '../views/CompaniesView.vue'
 import CompanyDetailView from '../views/CompanyDetailView.vue'
 import CompanyEditView from '../views/CompanyEditView.vue'
+import AlertsView from '../views/AlertsView.vue'
 
 // "meta" son datos extra que le pegamos a una ruta. Aquí le decimos a TypeScript
 // que nuestras rutas pueden tener meta.public (true = se puede ver sin sesión).
@@ -30,6 +31,8 @@ const router = createRouter({
     { path: '/companies', name: 'companies', component: CompaniesView },
     { path: '/companies/:id', name: 'companies.show', component: CompanyDetailView },
     { path: '/companies/:id/edit', name: 'companies.edit', component: CompanyEditView },
+
+    { path: '/alerts', name: 'alerts', component: AlertsView },
   ],
 })
 

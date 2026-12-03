@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\PartController;
+use App\Http\Controllers\StockAlertController;
 use App\Http\Controllers\StockMovementController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,4 +49,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('companies/{company}/parts/{part}/movements', [StockMovementController::class, 'store']);
     Route::get('companies/{company}/movements', [StockMovementController::class, 'forCompany']);
     Route::get('parts/{part}/movements', [StockMovementController::class, 'forPart']);
+
+    // Alertas de bajo stock (piezas con stock menor que el mínimo de su empresa).
+    Route::get('stock-alerts', [StockAlertController::class, 'index']);
+    Route::get('stock-alerts/summary', [StockAlertController::class, 'summary']);
 });

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { useAlerts } from '@/stores/alerts'
 import { authApi } from '@/api/auth'
 
 // Menú lateral. Para agregar una sección nueva (por ejemplo Empresas)
@@ -9,11 +11,13 @@ interface NavItem {
   label: string
   icon: string
   to?: string // si no tiene ruta, se muestra como "Próximamente"
+  showAlerts?: boolean // true = mostrar el contador de alertas junto al nombre
 }
 
 const navItems: NavItem[] = [
   { label: 'Piezas', icon: '🔩', to: '/parts' },
   { label: 'Empresas', icon: '🏢', to: '/companies' },
+  { label: 'Alertas', icon: '🔔', to: '/alerts', showAlerts: true },
 ]
 
 // Marca la sección activa: /parts y también /parts/5/edit iluminan "Piezas".
@@ -23,6 +27,18 @@ const isActive = (item: NavItem) => !!item.to && route.path.startsWith(item.to)
 // Sesión: el nombre del usuario y el botón de cerrar sesión.
 const router = useRouter()
 const auth = useAuth()
+
+// Contador de alertas de bajo stock (el numerito rojo junto a "Alertas").
+// Lo volvemos a pedir cada vez que cambias de página: así, si registras una
+// entrada y regresas, el número ya está al día. "immediate" = también al abrir la app.
+const alerts = useAlerts()
+watch(
+  () => route.path,
+  () => {
+    if (auth.isLoggedIn.value) alerts.refresh()
+  },
+  { immediate: true },
+)
 
 async function logout() {
   try {
@@ -54,6 +70,13 @@ async function logout() {
           >
             <span class="nav-icon">{{ item.icon }}</span>
             {{ item.label }}
+            <span
+              v-if="item.showAlerts && alerts.summary.value.total > 0"
+              class="nav-badge"
+              :title="`${alerts.summary.value.total} piezas por debajo del mínimo`"
+            >
+              {{ alerts.summary.value.total }}
+            </span>
           </RouterLink>
           <span v-else class="nav-link disabled" title="Próximamente">
             <span class="nav-icon">{{ item.icon }}</span>
@@ -136,6 +159,17 @@ nav {
 .nav-link.active {
   background: rgb(255 255 255 / 0.1);
   color: #fff;
+}
+.nav-badge {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
 }
 .nav-link.disabled {
   opacity: 0.5;
