@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { companiesApi } from '@/api/companies'
+import { movementsApi } from '@/api/movements'
 import { partsApi } from '@/api/parts'
 import { ValidationError } from '@/api/http'
 import type { Company, CompanyPart } from '@/types/company'
 import type { Part, ValidationErrors } from '@/types/part'
+import type { MovementType } from '@/types/movement'
 
 // defineModel = "v-model" del componente: el padre le pasa la empresa
 // y cuando aquí la reemplazamos, el padre recibe la versión nueva automáticamente.
 const company = defineModel<Company>({ required: true })
+
+// Avisamos al padre cada vez que el stock cambia, para que recargue el historial.
+const emit = defineEmits<{ moved: [] }>()
 
 const rows = computed(() => company.value.parts ?? [])
 const error = ref<string | null>(null)
@@ -44,6 +49,7 @@ async function saveRow(row: CompanyPart) {
   error.value = null
   try {
     company.value = await companiesApi.setStock(company.value.id, row.id, d)
+    emit('moved') // si cambió el stock, Laravel lo anotó como "ajuste"
   } catch (e) {
     error.value = e instanceof ValidationError ? firstError(e.errors) : String(e)
   } finally {
@@ -93,12 +99,64 @@ async function addPart() {
       min_stock: newRow.min_stock,
     })
     Object.assign(newRow, { part_id: null, stock: 0, min_stock: 0 })
+    emit('moved')
   } catch (e) {
     if (e instanceof ValidationError) addErrors.value = e.errors
     else error.value = String(e)
   } finally {
     adding.value = false
   }
+}
+
+// ---------- Registrar una entrada / salida / ajuste ----------
+// "movement.row" es la pieza a la que le estamos registrando el movimiento
+// (null = el panel está cerrado).
+const movement = reactive({
+  row: null as CompanyPart | null,
+  type: 'entrada' as MovementType,
+  quantity: 1,
+  note: '',
+})
+const moving = ref(false)
+const moveErrors = ref<ValidationErrors>({})
+
+function openMovement(row: CompanyPart, type: MovementType) {
+  // En un ajuste proponemos el stock actual; en entrada/salida, 1.
+  Object.assign(movement, { row, type, quantity: type === 'ajuste' ? row.stock : 1, note: '' })
+  moveErrors.value = {}
+}
+
+function closeMovement() {
+  movement.row = null
+}
+
+async function saveMovement() {
+  if (!movement.row) return
+  moving.value = true
+  moveErrors.value = {}
+  error.value = null
+  try {
+    await movementsApi.register(company.value.id, movement.row.id, {
+      type: movement.type,
+      quantity: movement.quantity,
+      note: movement.note,
+    })
+    // Volvemos a pedir la empresa para ver el stock nuevo en la tabla.
+    company.value = await companiesApi.get(company.value.id)
+    closeMovement()
+    emit('moved')
+  } catch (e) {
+    if (e instanceof ValidationError) moveErrors.value = e.errors
+    else error.value = String(e)
+  } finally {
+    moving.value = false
+  }
+}
+
+const movementTitles: Record<MovementType, string> = {
+  entrada: 'Registrar entrada',
+  salida: 'Registrar salida',
+  ajuste: 'Ajustar stock (conteo físico)',
 }
 
 function firstError(errors: ValidationErrors) {
@@ -174,6 +232,59 @@ onMounted(async () => {
       </button>
     </form>
 
+    <!-- Panel para registrar un movimiento (aparece al pulsar Entrada / Salida) -->
+    <form v-if="movement.row" class="move-panel" @submit.prevent="saveMovement">
+      <div class="move-head">
+        <strong>{{ movementTitles[movement.type] }}</strong>
+        <span class="muted">
+          {{ movement.row.sku }} — {{ movement.row.name }} · stock actual:
+          {{ movement.row.stock }}
+        </span>
+      </div>
+      <div class="move-fields">
+        <div class="field small">
+          <label for="move-type">Tipo</label>
+          <select id="move-type" v-model="movement.type" class="input">
+            <option value="entrada">Entrada (+)</option>
+            <option value="salida">Salida (−)</option>
+            <option value="ajuste">Ajuste (=)</option>
+          </select>
+        </div>
+        <div class="field small">
+          <label for="move-qty">{{ movement.type === 'ajuste' ? 'Stock contado' : 'Cantidad' }}</label>
+          <input
+            id="move-qty"
+            v-model.number="movement.quantity"
+            type="number"
+            :min="movement.type === 'ajuste' ? 0 : 1"
+            class="input"
+            :class="{ 'has-error': moveErrors.quantity }"
+          />
+        </div>
+        <div class="field grow">
+          <label for="move-note">Nota (opcional)</label>
+          <input
+            id="move-note"
+            v-model="movement.note"
+            type="text"
+            maxlength="255"
+            placeholder="Ej. Factura 123, pedido de taller..."
+            class="input"
+            :class="{ 'has-error': moveErrors.note }"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" :disabled="moving">
+          {{ moving ? 'Guardando...' : 'Guardar' }}
+        </button>
+        <button type="button" class="btn btn-secondary" :disabled="moving" @click="closeMovement">
+          Cancelar
+        </button>
+      </div>
+      <small v-if="moveErrors.quantity" class="field-error">{{ moveErrors.quantity[0] }}</small>
+      <small v-if="moveErrors.type" class="field-error">{{ moveErrors.type[0] }}</small>
+      <small v-if="moveErrors.note" class="field-error">{{ moveErrors.note[0] }}</small>
+    </form>
+
     <div v-if="rows.length === 0" class="empty-state">
       Esta empresa todavía no tiene piezas. Agrega la primera con el formulario de arriba.
     </div>
@@ -218,6 +329,22 @@ onMounted(async () => {
               <span v-else class="badge badge-success">OK</span>
             </td>
             <td class="actions">
+              <button
+                class="btn btn-secondary btn-sm"
+                title="Registrar entrada"
+                :disabled="savingId === row.id"
+                @click="openMovement(row, 'entrada')"
+              >
+                + Entrada
+              </button>
+              <button
+                class="btn btn-secondary btn-sm"
+                title="Registrar salida"
+                :disabled="savingId === row.id || row.stock === 0"
+                @click="openMovement(row, 'salida')"
+              >
+                − Salida
+              </button>
               <button
                 v-if="isDirty(row)"
                 class="btn btn-primary btn-sm"
@@ -272,6 +399,32 @@ onMounted(async () => {
   width: 90px;
   padding: 0.35rem 0.5rem;
   text-align: right;
+}
+.move-panel {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-sm);
+}
+.move-head {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-bottom: 0.75rem;
+}
+.move-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.move-fields .grow {
+  flex: 1 1 220px;
+}
+.move-fields .small {
+  width: 140px;
 }
 tr.low {
   background: var(--color-warning-soft);

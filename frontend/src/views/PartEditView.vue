@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PartForm from '@/components/PartForm.vue'
+import MovementHistory from '@/components/MovementHistory.vue'
 import { partsApi, NotFoundError } from '@/api/parts'
 import type { Part } from '@/types/part'
 
@@ -48,6 +49,9 @@ onMounted(async () => {
       <RouterLink :to="{ name: 'parts' }" class="btn btn-secondary">Cancelar</RouterLink>
     </PartForm>
   </div>
+
+  <!-- Historial de esta pieza en todas las empresas -->
+  <MovementHistory v-if="part" :part-id="part.id" />
 </template>
 
 <style scoped>

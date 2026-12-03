@@ -75,7 +75,7 @@ class CompanyController extends Controller
      */
     public function updateStock(UpdateStockRequest $request, Company $company, Part $part): CompanyResource
     {
-        $company = $this->companies->setStock($company, $part, $request->validated());
+        $company = $this->companies->setStock($company, $part, $request->validated(), $request->user());
 
         return new CompanyResource($company);
     }

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\PartController;
+use App\Http\Controllers\StockMovementController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,4 +43,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Stock de una pieza dentro de una empresa ("en la empresa X, la pieza Y").
     Route::put('companies/{company}/parts/{part}', [CompanyController::class, 'updateStock']);
     Route::delete('companies/{company}/parts/{part}', [CompanyController::class, 'removePart']);
+
+    // Movimientos de inventario (entradas, salidas y ajustes) y su historial.
+    Route::post('companies/{company}/parts/{part}/movements', [StockMovementController::class, 'store']);
+    Route::get('companies/{company}/movements', [StockMovementController::class, 'forCompany']);
+    Route::get('parts/{part}/movements', [StockMovementController::class, 'forPart']);
 });

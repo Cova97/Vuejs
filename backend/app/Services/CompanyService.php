@@ -2,13 +2,20 @@
 
 namespace App\Services;
 
+use App\Enums\StockMovementType;
 use App\Models\Company;
 use App\Models\Part;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class CompanyService
 {
+    public function __construct(
+        private readonly StockMovementService $movements,
+    ) {}
+
     /**
      * Una página de empresas ordenadas por nombre, con buscador opcional
      * (por nombre o RFC). Igual que PartService::paginate().
@@ -65,11 +72,30 @@ class CompanyService
      * Pone o cambia el stock de una pieza en una empresa.
      * Si la pieza no estaba en la empresa, la agrega.
      *
+     * Si el stock cambia, queda anotado en el historial como un "ajuste"
+     * (así el historial siempre explica el stock, aunque lo edites en la tabla).
+     *
      * @param  array<string, mixed>  $data  ['stock' => ..., 'min_stock' => ...]
      */
-    public function setStock(Company $company, Part $part, array $data): Company
+    public function setStock(Company $company, Part $part, array $data, ?User $user = null): Company
     {
-        $company->parts()->syncWithoutDetaching([$part->id => $data]);
+        DB::transaction(function () use ($company, $part, $data, $user) {
+            // Stock antes del cambio (null si la pieza todavía no estaba en la empresa).
+            $before = DB::table('company_part')
+                ->where('company_id', $company->id)
+                ->where('part_id', $part->id)
+                ->lockForUpdate()
+                ->value('stock');
+
+            $company->parts()->syncWithoutDetaching([$part->id => $data]);
+
+            $after = (int) $data['stock'];
+            $change = $after - (int) $before;
+
+            if ($change !== 0) {
+                $this->movements->log($company, $part, $user, StockMovementType::Ajuste, $change, $after, 'Editado en la tabla de stock');
+            }
+        });
 
         return $this->find($company);
     }

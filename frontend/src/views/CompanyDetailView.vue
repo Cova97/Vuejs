@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import CompanyStock from '@/components/CompanyStock.vue'
+import MovementHistory from '@/components/MovementHistory.vue'
 import { companiesApi } from '@/api/companies'
 import { NotFoundError } from '@/api/http'
 import type { Company } from '@/types/company'
@@ -12,6 +13,10 @@ const company = ref<Company | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 const error = ref<string | null>(null)
+
+// Cada vez que CompanyStock avisa "moved", subimos este número y
+// MovementHistory (que lo está vigilando) vuelve a cargar el historial.
+const historyKey = ref(0)
 
 onMounted(async () => {
   try {
@@ -64,7 +69,9 @@ onMounted(async () => {
     </div>
 
     <!-- v-model: CompanyStock puede reemplazar "company" cuando cambia el stock -->
-    <CompanyStock v-model="company" />
+    <CompanyStock v-model="company" @moved="historyKey++" />
+
+    <MovementHistory :company-id="company.id" :reload-key="historyKey" />
   </template>
 </template>
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Part extends Model
 {
@@ -32,5 +33,15 @@ class Part extends Model
         return $this->belongsToMany(Company::class)
             ->withPivot('stock', 'min_stock')
             ->withTimestamps();
+    }
+
+    /**
+     * Historial de movimientos de inventario de esta pieza.
+     * hasMany = "tiene muchos": Laravel busca en stock_movements las filas
+     * cuyo part_id sea el id de esta pieza.
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
     }
 }
