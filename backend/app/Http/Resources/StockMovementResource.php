@@ -2,9 +2,13 @@
 
 namespace App\Http\Resources;
 
+use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin StockMovement
+ */
 class StockMovementResource extends JsonResource
 {
     /**
@@ -14,12 +18,11 @@ class StockMovementResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'type' => $this->type,               // 'entrada' | 'salida' | 'ajuste'
-            'quantity' => $this->quantity,       // +5 o -3
-            'stock_after' => $this->stock_after, // stock que quedó
+            'type' => $this->type,
+            'quantity' => $this->quantity,
+            'stock_after' => $this->stock_after,
             'note' => $this->note,
             'created_at' => $this->created_at,
-            // whenLoaded: solo se incluye si la relación se cargó con with(...).
             'part' => $this->whenLoaded('part', fn () => [
                 'id' => $this->part->id,
                 'sku' => $this->part->sku,
@@ -29,7 +32,7 @@ class StockMovementResource extends JsonResource
                 'id' => $this->company->id,
                 'name' => $this->company->name,
             ]),
-            // El usuario puede ser null si lo borraron (nullOnDelete en la migración).
+            // El usuario queda en null si se borró (nullOnDelete).
             'user' => $this->whenLoaded('user', fn () => $this->user ? [
                 'id' => $this->user->id,
                 'name' => $this->user->name,

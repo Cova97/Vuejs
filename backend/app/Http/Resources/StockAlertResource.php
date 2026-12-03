@@ -6,9 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Una alerta de bajo stock. Aquí $this es una fila "plana" que armó
- * StockAlertService con joins (no un modelo), pero el Resource funciona igual:
- * $this->stock lee la columna "stock" de esa fila.
+ * Envuelve una fila plana de StockAlertService (no un modelo).
  */
 class StockAlertResource extends JsonResource
 {
@@ -29,7 +27,7 @@ class StockAlertResource extends JsonResource
             ],
             'stock' => (int) $this->stock,
             'min_stock' => (int) $this->min_stock,
-            'missing' => (int) $this->missing, // cuánto falta para llegar al mínimo
+            'missing' => (int) $this->missing,
         ];
     }
 }

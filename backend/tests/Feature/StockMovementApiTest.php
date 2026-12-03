@@ -16,7 +16,6 @@ use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
-    // Guardamos el usuario en $this->user para comprobar que el movimiento queda a su nombre.
     $this->user = User::factory()->create(['name' => 'Cova']);
     Sanctum::actingAs($this->user);
 
@@ -34,8 +33,6 @@ function movementUrl(Company $company, Part $part): string
 {
     return "/api/companies/{$company->id}/parts/{$part->id}/movements";
 }
-
-// ---------------------------------------------------------------- Registrar
 
 test('una entrada suma al stock y guarda quién la hizo', function () {
     $this->company->parts()->attach($this->part->id, ['stock' => 10]);
@@ -174,8 +171,6 @@ test('cambiar el stock en la tabla (PUT) también queda como ajuste', function (
     expect(StockMovement::count())->toBe(1);
 });
 
-// ---------------------------------------------------------------- Historial
-
 test('el historial de una empresa viene paginado, lo más nuevo primero', function () {
     StockMovement::factory()->count(12)->create([
         'company_id' => $this->company->id,
@@ -220,15 +215,12 @@ test('el historial de una pieza muestra todas sus empresas', function () {
 });
 
 test('los movimientos piden login (401)', function () {
-    // Olvidamos al usuario de beforeEach para hacer la petición "sin token".
     app('auth')->forgetGuards();
 
     $this->getJson("/api/companies/{$this->company->id}/movements")->assertUnauthorized();
     $this->postJson(movementUrl($this->company, $this->part), ['type' => 'entrada', 'quantity' => 1])
         ->assertUnauthorized();
 });
-
-// ---------------------------------------------------------------- Quitar pieza de la empresa
 
 test('quitar una pieza con stock lo anota como ajuste a 0', function () {
     $this->company->parts()->attach($this->part->id, ['stock' => 50]);

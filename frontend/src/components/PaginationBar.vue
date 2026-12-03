@@ -1,23 +1,17 @@
 <script setup lang="ts">
 import type { PageMeta } from '@/api/http'
 
-// Componente reutilizable: lo usan la lista de piezas y la de empresas.
-// "props" = datos que le pasa el padre. "emit" = avisos que le manda al padre.
 defineProps<{
   meta: PageMeta
   disabled?: boolean
 }>()
 
-// Cuando el usuario pulsa un botón, avisamos al padre a qué página ir.
-// El padre decide cómo cargarla (este componente no sabe nada de la API).
 const emit = defineEmits<{ change: [page: number] }>()
 </script>
 
 <template>
   <div class="pagination">
-    <span class="muted">
-      Mostrando {{ meta.from }}–{{ meta.to }} de {{ meta.total }}
-    </span>
+    <span class="muted"> Mostrando {{ meta.from }}–{{ meta.to }} de {{ meta.total }} </span>
     <div class="pagination-buttons">
       <button
         class="btn btn-secondary btn-sm"

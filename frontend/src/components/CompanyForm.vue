@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { companiesApi } from '@/api/companies'
-import { ValidationError } from '@/api/http'
+import { ValidationError, type ValidationErrors } from '@/api/http'
 import type { Company, CompanyInput } from '@/types/company'
-import type { ValidationErrors } from '@/types/part'
 
-// Mismo patrón que PartForm: con empresa = editar, sin empresa = crear.
 const props = defineProps<{ company?: Company }>()
 const emit = defineEmits<{ saved: [company: Company] }>()
 
@@ -35,7 +33,6 @@ async function submit() {
   error.value = null
 
   try {
-    // El RFC se guarda siempre en mayúsculas.
     const data = { ...form, rfc: form.rfc.trim().toUpperCase() }
     const saved = props.company
       ? await companiesApi.update(props.company.id, data)

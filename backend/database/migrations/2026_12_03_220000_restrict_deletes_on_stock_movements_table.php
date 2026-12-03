@@ -5,12 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /*
-| Antes: si se borraba una pieza o una empresa, su historial se borraba con ella (cascade).
-| Ahora: la base de datos NO deja borrar una pieza o empresa que tenga movimientos (restrict).
-|
-| Es una segunda protección: PartService y CompanyService ya revisan esto y responden 422
-| con un mensaje claro. Pero si algún día alguien borra desde otro lado (tinker, un seeder...),
-| MySQL lo impide igual y el historial nunca se pierde.
+| Impide en la BD borrar piezas o empresas con historial (los servicios ya lo validan).
 */
 return new class extends Migration
 {

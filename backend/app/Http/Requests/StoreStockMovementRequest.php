@@ -19,11 +19,10 @@ class StoreStockMovementRequest extends FormRequest
      */
     public function rules(): array
     {
-        // En un ajuste puedes contar 0 piezas; en entrada/salida tiene que ser al menos 1.
+        // Un ajuste puede dejar el stock en 0; entradas y salidas mueven al menos 1.
         $min = $this->input('type') === StockMovementType::Ajuste->value ? 0 : 1;
 
         return [
-            // Rule::enum: solo acepta 'entrada', 'salida' o 'ajuste'.
             'type' => ['required', Rule::enum(StockMovementType::class)],
             'quantity' => ['required', 'integer', "min:{$min}", 'max:1000000'],
             'note' => ['nullable', 'string', 'max:255'],

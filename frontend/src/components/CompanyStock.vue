@@ -3,27 +3,21 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { companiesApi } from '@/api/companies'
 import { movementsApi } from '@/api/movements'
 import { partsApi } from '@/api/parts'
-import { ValidationError } from '@/api/http'
+import { firstError, ValidationError, type ValidationErrors } from '@/api/http'
 import type { Company, CompanyPart } from '@/types/company'
-import type { Part, ValidationErrors } from '@/types/part'
+import type { Part } from '@/types/part'
 import type { MovementType } from '@/types/movement'
 import { useAlerts } from '@/stores/alerts'
 
-// defineModel = "v-model" del componente: el padre le pasa la empresa
-// y cuando aquí la reemplazamos, el padre recibe la versión nueva automáticamente.
 const company = defineModel<Company>({ required: true })
 
-// Id de una pieza cuyo panel de "Registrar entrada" hay que abrir al cargar
-// (lo manda CompanyDetailView cuando venimos de la pantalla de Alertas).
+// Pieza cuyo panel de entrada se abre al cargar (viene de Alertas).
 const props = defineProps<{ openEntryFor?: number | null }>()
 
-// Cada vez que cambia el stock, actualizamos el contador de alertas del menú.
 const { refresh: refreshAlerts } = useAlerts()
 
-// Avisamos al padre cada vez que el stock cambia, para que recargue el historial.
 const emit = defineEmits<{ moved: [] }>()
 
-// Un solo lugar para "el stock cambió": recargar historial (padre) y contador de alertas.
 function afterStockChange() {
   emit('moved')
   refreshAlerts()
@@ -32,26 +26,20 @@ function afterStockChange() {
 const rows = computed(() => company.value.parts ?? [])
 const error = ref<string | null>(null)
 
-// Bajo stock = hay menos unidades que el mínimo configurado.
 const isLow = (row: CompanyPart) => row.stock < row.min_stock
 const lowCount = computed(() => rows.value.filter(isLow).length)
 
-// ---------- Editar stock en la tabla ----------
-// "drafts" guarda lo que el usuario escribe en cada fila antes de guardar.
 const drafts = reactive<Record<number, { stock: number; min_stock: number }>>({})
 const savingId = ref<number | null>(null)
 
-// Cada vez que llegan piezas nuevas de la API, actualizamos los borradores.
-// "oldList" son las piezas como estaban ANTES de este cambio. Si el borrador de una fila
-// es distinto de su valor viejo, el usuario la estaba editando y no ha guardado:
-// esa la respetamos. Las demás (y las filas nuevas) toman el valor que mandó la API.
+// Al recibir filas nuevas de la API se conservan los borradores que el usuario
+// estaba editando (los que difieren del valor anterior) y el resto se sobrescribe.
 watch(
   rows,
   (list, oldList) => {
     const previous = new Map((oldList ?? []).map((r) => [r.id, r]))
     const ids = new Set(list.map((r) => r.id))
 
-    // Filas que ya no existen (por ejemplo, la pieza se quitó): borramos su borrador.
     for (const key of Object.keys(drafts)) {
       if (!ids.has(Number(key))) delete drafts[Number(key)]
     }
@@ -78,7 +66,7 @@ async function saveRow(row: CompanyPart) {
   error.value = null
   try {
     company.value = await companiesApi.setStock(company.value.id, row.id, d)
-    afterStockChange() // si cambió el stock, Laravel lo anotó como "ajuste"
+    afterStockChange()
   } catch (e) {
     error.value = e instanceof ValidationError ? firstError(e.errors) : String(e)
   } finally {
@@ -93,9 +81,8 @@ async function removeRow(row: CompanyPart) {
   error.value = null
   try {
     await companiesApi.removePart(company.value.id, row.id)
-    // La API responde 204 (sin cuerpo), así que quitamos la fila nosotros.
     company.value = { ...company.value, parts: rows.value.filter((p) => p.id !== row.id) }
-    refreshAlerts() // si esa pieza tenía alerta, ya no cuenta
+    refreshAlerts()
   } catch (e) {
     error.value = `No se pudo quitar: ${e}`
   } finally {
@@ -103,9 +90,7 @@ async function removeRow(row: CompanyPart) {
   }
 }
 
-// ---------- Asignar una pieza nueva ----------
 const allParts = ref<Part[]>([])
-// Solo ofrecemos las piezas que esta empresa todavía no tiene.
 const availableParts = computed(() => {
   const assigned = new Set(rows.value.map((r) => r.id))
   return allParts.value.filter((p) => !assigned.has(p.id))
@@ -138,9 +123,6 @@ async function addPart() {
   }
 }
 
-// ---------- Registrar una entrada / salida / ajuste ----------
-// "movement.row" es la pieza a la que le estamos registrando el movimiento
-// (null = el panel está cerrado).
 const movement = reactive({
   row: null as CompanyPart | null,
   type: 'entrada' as MovementType,
@@ -151,7 +133,6 @@ const moving = ref(false)
 const moveErrors = ref<ValidationErrors>({})
 
 function openMovement(row: CompanyPart, type: MovementType) {
-  // En un ajuste proponemos el stock actual; en entrada/salida, 1.
   Object.assign(movement, { row, type, quantity: type === 'ajuste' ? row.stock : 1, note: '' })
   moveErrors.value = {}
 }
@@ -160,8 +141,7 @@ function closeMovement() {
   movement.row = null
 }
 
-// Si nos pidieron abrir la entrada de una pieza (venimos de Alertas), la abrimos
-// UNA sola vez, proponiendo como cantidad lo que le falta para llegar al mínimo.
+// Se abre una sola vez, proponiendo lo que falta para llegar al mínimo.
 let entryOpened = false
 watch(
   rows,
@@ -187,7 +167,6 @@ async function saveMovement() {
       quantity: movement.quantity,
       note: movement.note,
     })
-    // Volvemos a pedir la empresa para ver el stock nuevo en la tabla.
     company.value = await companiesApi.get(company.value.id)
     closeMovement()
     afterStockChange()
@@ -203,10 +182,6 @@ const movementTitles: Record<MovementType, string> = {
   entrada: 'Registrar entrada',
   salida: 'Registrar salida',
   ajuste: 'Ajustar stock (conteo físico)',
-}
-
-function firstError(errors: ValidationErrors) {
-  return Object.values(errors)[0]?.[0] ?? 'Datos inválidos'
 }
 
 onMounted(async () => {
@@ -230,7 +205,6 @@ onMounted(async () => {
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
-    <!-- Formulario para asignar una pieza a esta empresa -->
     <form class="add-row" @submit.prevent="addPart">
       <div class="field grow">
         <label for="new-part">Pieza</label>
@@ -278,7 +252,6 @@ onMounted(async () => {
       </button>
     </form>
 
-    <!-- Panel para registrar un movimiento (aparece al pulsar Entrada / Salida) -->
     <form v-if="movement.row" class="move-panel" @submit.prevent="saveMovement">
       <div class="move-head">
         <strong>{{ movementTitles[movement.type] }}</strong>
@@ -297,7 +270,9 @@ onMounted(async () => {
           </select>
         </div>
         <div class="field small">
-          <label for="move-qty">{{ movement.type === 'ajuste' ? 'Stock contado' : 'Cantidad' }}</label>
+          <label for="move-qty">{{
+            movement.type === 'ajuste' ? 'Stock contado' : 'Cantidad'
+          }}</label>
           <input
             id="move-qty"
             v-model.number="movement.quantity"

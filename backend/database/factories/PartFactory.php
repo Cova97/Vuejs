@@ -11,8 +11,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class PartFactory extends Factory
 {
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -24,16 +22,5 @@ class PartFactory extends Factory
             'price' => fake()->randomFloat(2, 1, 2000),
             'active' => fake()->boolean(85),
         ];
-    }
-
-    /**
-     * Estado opcional: una pieza inactiva.
-     * Uso: Part::factory()->inactive()->create();
-     */
-    public function inactive(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'active' => false,
-        ]);
     }
 }

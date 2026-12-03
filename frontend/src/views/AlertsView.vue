@@ -12,11 +12,8 @@ const page = ref(1)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-// Filtro por empresa: null = todas.
-const companyId = ref<number | null>(null)
+const companyId = ref<number | null>(null) // null = todas
 
-// El resumen (total y alertas por empresa) lo compartimos con el menú.
-// Lo usamos para llenar el <select> solo con las empresas que tienen alertas.
 const { summary, refresh } = useAlerts()
 
 async function load(p = page.value) {
@@ -34,7 +31,6 @@ async function load(p = page.value) {
   }
 }
 
-// Al cambiar de empresa en el filtro, volvemos a la página 1.
 watch(companyId, () => load(1))
 
 onMounted(() => {
@@ -47,7 +43,10 @@ onMounted(() => {
   <header class="page-header">
     <div>
       <h1>Alertas de bajo stock</h1>
-      <p>Piezas que tienen menos stock que el mínimo de su empresa. Las que más les falta van primero.</p>
+      <p>
+        Piezas que tienen menos stock que el mínimo de su empresa. Las que más les falta van
+        primero.
+      </p>
     </div>
   </header>
 
@@ -104,11 +103,6 @@ onMounted(() => {
                 <span class="badge badge-warning">{{ a.missing }}</span>
               </td>
               <td class="actions">
-                <!--
-                  Vamos al detalle de la empresa con ?entrada=<id de la pieza>.
-                  CompanyStock lee ese dato y abre solo el panel "Registrar entrada"
-                  con la cantidad que falta ya escrita.
-                -->
                 <RouterLink
                   :to="{
                     name: 'companies.show',

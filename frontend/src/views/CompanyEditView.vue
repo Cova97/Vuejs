@@ -25,7 +25,6 @@ onMounted(async () => {
   }
 })
 
-// Al guardar, regresamos al detalle de la empresa.
 function onSaved(saved: Company) {
   router.push({ name: 'companies.show', params: { id: saved.id } })
 }
@@ -60,12 +59,3 @@ function onSaved(saved: Company) {
     </CompanyForm>
   </div>
 </template>
-
-<style scoped>
-.back-link {
-  display: inline-block;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-</style>

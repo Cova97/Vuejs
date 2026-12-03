@@ -12,15 +12,12 @@
 
 use App\Models\User;
 
-// Crea el usuario con el que vamos a entrar en cada test.
 beforeEach(function () {
     $this->user = User::factory()->create([
         'email' => 'cova@example.com',
         'password' => 'secreto123',
     ]);
 });
-
-// ---------------------------------------------------------------- Login
 
 test('hace login con correo y contraseña correctos y regresa un token', function () {
     $response = $this->postJson('/api/login', [
@@ -31,9 +28,8 @@ test('hace login con correo y contraseña correctos y regresa un token', functio
     $response->assertOk()
         ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email']])
         ->assertJsonPath('user.email', 'cova@example.com')
-        ->assertJsonMissingPath('user.password'); // la contraseña nunca debe salir
+        ->assertJsonMissingPath('user.password');
 
-    // El token quedó guardado en la base de datos.
     $this->assertDatabaseCount('personal_access_tokens', 1);
 });
 
@@ -63,15 +59,12 @@ test('pide correo y contraseña (422)', function () {
         ->assertJsonValidationErrors(['email', 'password']);
 });
 
-// ---------------------------------------------------------------- Usar el token
-
 test('con el token se puede saber quién es el usuario', function () {
     $token = $this->postJson('/api/login', [
         'email' => 'cova@example.com',
         'password' => 'secreto123',
     ])->json('token');
 
-    // withToken agrega el header  Authorization: Bearer <token>  (como hace el frontend).
     $this->withToken($token)
         ->getJson('/api/user')
         ->assertOk()
@@ -91,19 +84,16 @@ test('con un token inventado la API responde 401', function () {
         ->assertUnauthorized();
 });
 
-// ---------------------------------------------------------------- Logout
-
 test('el logout borra el token y ya no sirve', function () {
     $token = $this->postJson('/api/login', [
         'email' => 'cova@example.com',
         'password' => 'secreto123',
     ])->json('token');
 
-    $this->withToken($token)->postJson('/api/logout')->assertNoContent(); // 204
+    $this->withToken($token)->postJson('/api/logout')->assertNoContent();
     $this->assertDatabaseCount('personal_access_tokens', 0);
 
-    // Laravel recuerda al usuario durante el test (como si fuera la misma petición).
-    // forgetGuards() le borra esa "memoria" para que vuelva a revisar el token.
+    // forgetGuards() evita que reuse el usuario ya autenticado y vuelva a revisar el token.
     $this->app['auth']->forgetGuards();
 
     $this->withToken($token)->getJson('/api/parts')->assertUnauthorized();
@@ -115,13 +105,11 @@ test('el token caduca a las 8 horas', function () {
         'password' => 'secreto123',
     ])->json('token');
 
-    // Recién creado sí sirve.
     $this->withToken($token)->getJson('/api/user')->assertOk();
 
-    // travel() "adelanta el reloj" dentro del test: 8 horas y 1 minuto después...
+    // Pasada la caducidad (8 h) el token deja de servir.
     $this->travel(8 * 60 + 1)->minutes();
     $this->app['auth']->forgetGuards();
 
-    // ...el token ya no sirve.
     $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
 });

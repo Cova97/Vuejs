@@ -17,10 +17,6 @@ class CompanyService
         private readonly StockMovementService $movements,
     ) {}
 
-    /**
-     * Una página de empresas ordenadas por nombre, con buscador opcional
-     * (por nombre o RFC). Igual que PartService::paginate().
-     */
     public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
     {
         return Company::query()
@@ -36,22 +32,20 @@ class CompanyService
             ->withQueryString();
     }
 
-    /**
-     * Una empresa con sus piezas (y el stock de cada una) ya cargadas.
-     */
     public function find(Company $company): Company
     {
         return $company->load('parts');
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public function create(array $data): Company
     {
         return Company::create($data);
     }
 
     /**
-     * Actualiza una empresa y la devuelve.
-     *
      * @param  array<string, mixed>  $data
      */
     public function update(Company $company, array $data): Company
@@ -62,8 +56,7 @@ class CompanyService
     }
 
     /**
-     * Borra una empresa, pero SOLO si no tiene stock ni historial.
-     * (Sus filas de company_part con stock 0 se borran solas por cascada).
+     * Solo se borra si no tiene stock ni historial, para no perder movimientos.
      */
     public function delete(Company $company): void
     {
@@ -80,28 +73,20 @@ class CompanyService
     }
 
     /**
-     * Pone o cambia el stock de una pieza en una empresa.
-     * Si la pieza no estaba en la empresa, la agrega.
+     * Agrega la pieza a la empresa o cambia su stock. Si el stock cambia, se
+     * anota como ajuste para que el historial siempre explique el stock actual.
      *
-     * Si el stock cambia, queda anotado en el historial como un "ajuste"
-     * (así el historial siempre explica el stock, aunque lo edites en la tabla).
-     *
-     * @param  array<string, mixed>  $data  ['stock' => ..., 'min_stock' => ...]
+     * @param  array{stock: int, min_stock?: int}  $data
      */
     public function setStock(Company $company, Part $part, array $data, ?User $user = null): Company
     {
         DB::transaction(function () use ($company, $part, $data, $user) {
-            // Stock antes del cambio (null si la pieza todavía no estaba en la empresa).
-            $before = DB::table('company_part')
-                ->where('company_id', $company->id)
-                ->where('part_id', $part->id)
-                ->lockForUpdate()
-                ->value('stock');
+            $before = (int) $this->movements->lockStock($company, $part);
 
             $company->parts()->syncWithoutDetaching([$part->id => $data]);
 
             $after = (int) $data['stock'];
-            $change = $after - (int) $before;
+            $change = $after - $before;
 
             if ($change !== 0) {
                 $this->movements->log($company, $part, $user, StockMovementType::Ajuste, $change, $after, 'Editado en la tabla de stock');
@@ -112,21 +97,13 @@ class CompanyService
     }
 
     /**
-     * Quita una pieza de una empresa (borra su fila en company_part).
-     *
-     * Si la pieza todavía tenía stock, primero lo anotamos en el historial como
-     * un "ajuste" a 0. Si no, ese stock desaparecería sin explicación y el
-     * historial ya no cuadraría con la realidad.
+     * Quita la pieza de la empresa. Si aún tenía stock, se anota un ajuste a 0
+     * para que el historial siga cuadrando.
      */
     public function removePart(Company $company, Part $part, ?User $user = null): void
     {
         DB::transaction(function () use ($company, $part, $user) {
-            // Igual que en setStock: leemos el stock y "apartamos" la fila.
-            $before = (int) DB::table('company_part')
-                ->where('company_id', $company->id)
-                ->where('part_id', $part->id)
-                ->lockForUpdate()
-                ->value('stock');
+            $before = (int) $this->movements->lockStock($company, $part);
 
             if ($before > 0) {
                 $this->movements->log($company, $part, $user, StockMovementType::Ajuste, -$before, 0, 'Pieza quitada de la empresa');

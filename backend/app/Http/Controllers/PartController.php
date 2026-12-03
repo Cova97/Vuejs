@@ -13,17 +13,12 @@ use Illuminate\Http\Response;
 
 class PartController extends Controller
 {
-    /**
-     * Laravel crea el PartService y nos lo "inyecta" automáticamente.
-     * Igual que en NestJS: constructor(private readonly partsService: PartsService) {}
-     */
     public function __construct(
         private readonly PartService $parts,
     ) {}
 
     /**
-     * GET /api/parts?page=2&search=tornillo   -> una página de piezas
-     * GET /api/parts?all=1                    -> todas (para el selector de piezas)
+     * ?all=1 devuelve todas las piezas sin paginar (selector de piezas del stock).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -31,46 +26,26 @@ class PartController extends Controller
             return PartResource::collection($this->parts->all());
         }
 
-        // string('search')->trim(): lee ?search=... de la URL y le quita espacios.
         $search = $request->string('search')->trim()->value();
 
-        // Al pasarle un paginador, el Resource agrega solo "links" y "meta"
-        // (página actual, última página, total...) además de "data".
         return PartResource::collection($this->parts->paginate($search));
     }
 
-    /**
-     * POST /api/parts
-     */
     public function store(StorePartRequest $request): PartResource
     {
-        $part = $this->parts->create($request->validated());
-
-        // Laravel detecta que la pieza es nueva y responde con 201 (Created).
-        return new PartResource($part);
+        return new PartResource($this->parts->create($request->validated()));
     }
 
-    /**
-     * GET /api/parts/{part}
-     */
     public function show(Part $part): PartResource
     {
         return new PartResource($this->parts->withQuantity($part));
     }
 
-    /**
-     * PUT/PATCH /api/parts/{part}
-     */
     public function update(UpdatePartRequest $request, Part $part): PartResource
     {
-        $part = $this->parts->update($part, $request->validated());
-
-        return new PartResource($part);
+        return new PartResource($this->parts->update($part, $request->validated()));
     }
 
-    /**
-     * DELETE /api/parts/{part}
-     */
     public function destroy(Part $part): Response
     {
         $this->parts->delete($part);

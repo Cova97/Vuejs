@@ -7,7 +7,6 @@ import { ValidationError } from '@/api/http'
 const route = useRoute()
 const router = useRouter()
 
-// v-model conecta estos ref con los <input> del formulario.
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
@@ -20,13 +19,10 @@ async function submit() {
   try {
     await authApi.login(email.value, password.value)
 
-    // Si el router nos mandó aquí desde otra página (?redirect=/companies/3),
-    // regresamos a esa página. Si no, a Piezas.
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/parts'
     router.push(redirect)
   } catch (e) {
     if (e instanceof ValidationError) {
-      // Laravel manda los errores por campo: { email: ['...'], password: ['...'] }
       error.value = e.errors.email?.[0] ?? e.errors.password?.[0] ?? 'Datos inválidos'
     } else if (String(e).includes('429')) {
       error.value = 'Demasiados intentos. Espera un minuto y vuelve a probar.'

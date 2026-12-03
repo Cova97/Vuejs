@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\PartFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,9 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Part extends Model
 {
-    /** @use HasFactory<\Database\Factories\PartFactory> */
+    /** @use HasFactory<PartFactory> */
     use HasFactory;
-    
+
     protected $fillable = [
         'sku',
         'name',
@@ -35,11 +36,6 @@ class Part extends Model
             ->withTimestamps();
     }
 
-    /**
-     * Historial de movimientos de inventario de esta pieza.
-     * hasMany = "tiene muchos": Laravel busca en stock_movements las filas
-     * cuyo part_id sea el id de esta pieza.
-     */
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);

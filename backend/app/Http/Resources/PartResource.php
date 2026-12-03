@@ -2,20 +2,16 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Part;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Define cómo se "emplata" una pieza antes de mandarla al frontend.
- * Solo los campos que aparecen aquí salen en el JSON.
- *
- * @mixin \App\Models\Part
+ * @mixin Part
  */
 class PartResource extends JsonResource
 {
     /**
-     * Convierte la pieza en un arreglo (que Laravel transforma a JSON).
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -25,8 +21,7 @@ class PartResource extends JsonResource
             'sku' => $this->sku,
             'name' => $this->name,
             'description' => $this->description,
-            // Total calculado: suma del stock en todas las empresas (ver PartService).
-            // Si la pieza no está en ninguna empresa, la suma llega como null: la mostramos como 0.
+            // withSum devuelve null si la pieza no está en ninguna empresa.
             'quantity' => (int) ($this->quantity ?? 0),
             'price' => $this->price,
             'active' => $this->active,

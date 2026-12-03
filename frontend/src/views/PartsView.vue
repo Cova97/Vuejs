@@ -5,7 +5,6 @@ import PartForm from '@/components/PartForm.vue'
 
 const list = ref<InstanceType<typeof PartList> | null>(null)
 
-// El formulario de "Nueva pieza" se muestra solo cuando el usuario lo pide.
 const showForm = ref(false)
 
 function onSaved() {

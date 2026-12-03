@@ -5,11 +5,8 @@ import type { PageMeta } from '@/api/http'
 import type { MovementType, StockMovement } from '@/types/movement'
 import PaginationBar from './PaginationBar.vue'
 
-// Este componente sirve para los dos historiales:
-//  - <MovementHistory :company-id="5" />  -> movimientos de una empresa
-//  - <MovementHistory :part-id="3" />     -> movimientos de una pieza
-// "reloadKey" es un número que el padre sube cuando hay un movimiento nuevo,
-// para que aquí volvamos a pedir la primera página.
+// Historial de una empresa (companyId) o de una pieza (partId).
+// Subir reloadKey vuelve a cargar la primera página.
 const props = defineProps<{
   companyId?: number
   partId?: number
@@ -21,7 +18,6 @@ const meta = ref<PageMeta | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-// En el historial de una empresa mostramos la pieza; en el de una pieza, la empresa.
 const byCompany = computed(() => props.companyId !== undefined)
 
 async function load(page = 1) {
@@ -40,8 +36,11 @@ async function load(page = 1) {
   }
 }
 
-// immediate: true = también se ejecuta al montar el componente (primera carga).
-watch(() => [props.companyId, props.partId, props.reloadKey], () => load(1), { immediate: true })
+watch(
+  () => [props.companyId, props.partId, props.reloadKey],
+  () => load(1),
+  { immediate: true },
+)
 
 const labels: Record<MovementType, string> = {
   entrada: 'Entrada',
@@ -54,10 +53,8 @@ const badgeClass: Record<MovementType, string> = {
   ajuste: 'badge-muted',
 }
 
-// +5 / -3 (los positivos llevan el signo + para que se lea mejor).
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 
-// Intl.DateTimeFormat da formato de fecha en español: "3 dic 2026, 14:05".
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const formatDate = (iso: string) => dateFmt.format(new Date(iso))
 </script>
@@ -75,9 +72,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(iso))
 
     <p v-else-if="loading && !meta" class="muted">Cargando...</p>
 
-    <div v-else-if="movements.length === 0" class="empty-state">
-      Todavía no hay movimientos.
-    </div>
+    <div v-else-if="movements.length === 0" class="empty-state">Todavía no hay movimientos.</div>
 
     <template v-else>
       <div class="table-wrap">

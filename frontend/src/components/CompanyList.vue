@@ -1,51 +1,20 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref } from 'vue'
 import { companiesApi } from '@/api/companies'
-import { ValidationError, type PageMeta } from '@/api/http'
+import { firstError, ValidationError } from '@/api/http'
 import type { Company } from '@/types/company'
+import { usePaginatedSearch } from '@/composables/usePaginatedSearch'
 import PaginationBar from './PaginationBar.vue'
 
-// Solo guardamos las companies de la página actual (ya no todas).
-const companies = ref<Company[]>([])
-// Info de la página que manda Laravel: página actual, última, total...
-const meta = ref<PageMeta | null>(null)
-const page = ref(1)
-const loading = ref(true)
-const error = ref<string | null>(null)
+const {
+  items: companies,
+  meta,
+  loading,
+  error,
+  search,
+  load,
+} = usePaginatedSearch(companiesApi.list)
 const deleting = ref<number | null>(null)
-
-// Texto del buscador. Antes filtrábamos aquí en el navegador, pero ahora
-// solo tenemos UNA página: hay que pedirle a Laravel que busque en todas.
-const search = ref('')
-
-async function load(p = page.value) {
-  loading.value = true
-  error.value = null
-  try {
-    const res = await companiesApi.list(p, search.value)
-
-    // Si borramos el último registro de la última página, esa página queda vacía:
-    // regresamos a la nueva última página.
-    if (res.data.length === 0 && p > 1) return load(res.meta.last_page)
-
-    companies.value = res.data
-    meta.value = res.meta
-    page.value = res.meta.current_page
-  } catch (e) {
-    error.value = String(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-// "Debounce": esperamos 300 ms después de la última tecla antes de buscar,
-// para no hacer una petición por cada letra que se escribe.
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
-  clearTimeout(timer)
-  // Al cambiar la búsqueda volvemos a la página 1.
-  timer = setTimeout(() => load(1), 300)
-})
 
 async function remove(company: Company) {
   if (!confirm(`¿Borrar ${company.name}?`)) return
@@ -54,20 +23,16 @@ async function remove(company: Company) {
   error.value = null
   try {
     await companiesApi.remove(company.id)
-    // Recargamos la página para que el siguiente registro ocupe el lugar del borrado.
     await load()
   } catch (e) {
-    // 422 = Laravel no dejó borrarla (tiene stock o historial): mostramos su mensaje.
     error.value =
       e instanceof ValidationError
-        ? (Object.values(e.errors)[0]?.[0] ?? 'No se pudo borrar.')
+        ? firstError(e.errors, 'No se pudo borrar.')
         : `No se pudo borrar: ${e}`
   } finally {
     deleting.value = null
   }
 }
-
-onMounted(load)
 
 defineExpose({ load })
 </script>
@@ -79,12 +44,16 @@ defineExpose({ load })
         Listado
         <span v-if="meta" class="badge badge-muted">{{ meta.total }}</span>
       </h2>
-      <input v-model="search" class="input search" type="search" placeholder="Buscar por nombre o RFC..." />
+      <input
+        v-model="search"
+        class="input search"
+        type="search"
+        placeholder="Buscar por nombre o RFC..."
+      />
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
-    <!-- "Cargando..." solo la primera vez; al cambiar de página dejamos la tabla visible. -->
     <p v-if="loading && !meta" class="muted">Cargando...</p>
 
     <div v-else-if="companies.length === 0 && !search.trim()" class="empty-state">
@@ -131,8 +100,8 @@ defineExpose({ load })
               </RouterLink>
               <button
                 class="btn btn-danger btn-sm"
-                @click="remove(company)"
                 :disabled="deleting === company.id"
+                @click="remove(company)"
               >
                 {{ deleting === company.id ? 'Borrando...' : 'Borrar' }}
               </button>
@@ -142,7 +111,6 @@ defineExpose({ load })
       </table>
     </div>
 
-    <!-- Solo mostramos la barra si hay más de una página. -->
     <PaginationBar
       v-if="meta && meta.last_page > 1"
       :meta="meta"

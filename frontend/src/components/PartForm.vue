@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { partsApi, ValidationError } from '@/api/parts'
-import type { Part, PartInput, ValidationErrors } from '@/types/part'
+import { partsApi } from '@/api/parts'
+import { ValidationError, type ValidationErrors } from '@/api/http'
+import type { Part, PartInput } from '@/types/part'
 
-// Si recibe una pieza, el formulario está en modo "editar"; si no, en modo "crear".
 const props = defineProps<{ part?: Part }>()
 const emit = defineEmits<{ saved: [part: Part] }>()
 
@@ -98,17 +98,16 @@ async function submit() {
         <label for="price">Precio</label>
         <input
           id="price"
+          v-model.number="form.price"
           type="number"
           step="0.01"
           min="0"
-          v-model.number="form.price"
           class="input"
           :class="{ 'has-error': errors.price }"
         />
         <small v-if="errors.price" class="field-error">{{ errors.price[0] }}</small>
       </div>
 
-      <!-- La cantidad no se captura: se calcula sumando el stock de cada empresa. -->
       <div v-if="props.part" class="field">
         <label>Cantidad total</label>
         <input class="input" :value="props.part.quantity" disabled />
@@ -117,7 +116,7 @@ async function submit() {
 
       <div class="field full">
         <label class="checkbox">
-          <input type="checkbox" v-model="form.active" />
+          <input v-model="form.active" type="checkbox" />
           Pieza activa
         </label>
       </div>
@@ -127,7 +126,6 @@ async function submit() {
       <button type="submit" class="btn btn-primary" :disabled="saving">
         {{ saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear pieza' }}
       </button>
-      <!-- El slot permite que quien use el formulario agregue botones extra (como "Cancelar"). -->
       <slot />
     </div>
   </form>

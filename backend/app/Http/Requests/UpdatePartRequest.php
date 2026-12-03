@@ -8,17 +8,12 @@ use Illuminate\Validation\Rule;
 
 class UpdatePartRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -31,10 +26,10 @@ class UpdatePartRequest extends FormRequest
                 'max:50',
                 Rule::unique('parts', 'sku')->ignore($this->route('part')),
             ],
-            'name'        => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price'       => ['sometimes', 'required', 'numeric', 'min:0'],
-            'active'      => ['boolean'],
+            'price' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'active' => ['boolean'],
         ];
     }
 }

@@ -19,8 +19,6 @@ beforeEach(function () {
     Sanctum::actingAs(User::factory()->create());
 });
 
-// ---------------------------------------------------------------- Listado
-
 test('lista solo las piezas con stock por debajo del mínimo', function () {
     $company = Company::factory()->create(['name' => 'Taller Norte']);
     $baja = Part::factory()->create(['sku' => 'BAJA-1', 'name' => 'Balata']);
@@ -99,8 +97,6 @@ test('pagina de 10 en 10', function () {
         ->assertJsonPath('meta.last_page', 2);
 });
 
-// ---------------------------------------------------------------- Filtro por empresa
-
 test('filtra por empresa con company_id', function () {
     $norte = Company::factory()->create();
     $sur = Company::factory()->create();
@@ -118,8 +114,6 @@ test('responde 422 si la empresa del filtro no existe', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('company_id');
 });
-
-// ---------------------------------------------------------------- Resumen (contador)
 
 test('el resumen cuenta las alertas en total y por empresa', function () {
     $norte = Company::factory()->create(['name' => 'Norte']);
@@ -160,10 +154,7 @@ test('registrar una entrada que llega al mínimo quita la alerta', function () {
     $this->getJson('/api/stock-alerts/summary')->assertJsonPath('total', 0);
 });
 
-// ---------------------------------------------------------------- Seguridad
-
 test('sin token responde 401', function () {
-    // Olvidamos al usuario de beforeEach para simular que no hay sesión.
     app('auth')->forgetGuards();
 
     $this->getJson('/api/stock-alerts')->assertUnauthorized();

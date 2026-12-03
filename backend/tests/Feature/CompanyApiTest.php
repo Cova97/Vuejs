@@ -14,13 +14,9 @@ use App\Models\Part;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
-// La API ahora pide login. Antes de CADA test de este archivo "entramos"
-// con un usuario de prueba: Sanctum::actingAs hace como si ya tuviéramos token.
 beforeEach(function () {
     Sanctum::actingAs(User::factory()->create());
 });
-
-// ---------------------------------------------------------------- Listar
 
 test('lista las empresas paginadas de 10 en 10', function () {
     Company::factory()->count(12)->create();
@@ -46,8 +42,6 @@ test('busca empresas por nombre o por RFC', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Taller Sur');
 });
-
-// ---------------------------------------------------------------- Crear
 
 test('crea una empresa', function () {
     $this->postJson('/api/companies', [
@@ -83,8 +77,6 @@ test('no crea una empresa con RFC repetido o de largo incorrecto (422)', functio
         ->assertJsonValidationErrors(['rfc']);
 });
 
-// ---------------------------------------------------------------- Ver
-
 test('muestra una empresa con sus piezas y su stock', function () {
     $company = Company::factory()->create();
     $part = Part::factory()->create(['sku' => 'PZ-0001']);
@@ -103,8 +95,6 @@ test('responde 404 si la empresa no existe', function () {
     $this->getJson('/api/companies/9999')->assertNotFound();
 });
 
-// ---------------------------------------------------------------- Actualizar
-
 test('actualiza una empresa', function () {
     $company = Company::factory()->create(['name' => 'Nombre viejo']);
 
@@ -114,8 +104,6 @@ test('actualiza una empresa', function () {
 
     $this->assertDatabaseHas('companies', ['id' => $company->id, 'name' => 'Nombre nuevo']);
 });
-
-// ---------------------------------------------------------------- Borrar
 
 test('borra una empresa sin stock ni historial, y también sus filas de stock (204)', function () {
     $company = Company::factory()->create();
@@ -159,8 +147,6 @@ test('no borra una empresa que tiene historial de movimientos (422)', function (
     $this->assertDatabaseCount('stock_movements', 2);
 });
 
-// ---------------------------------------------------------------- Stock
-
 test('asigna stock de una pieza a una empresa', function () {
     $company = Company::factory()->create();
     $part = Part::factory()->create();
@@ -188,7 +174,6 @@ test('cambiar el stock de una pieza no la duplica', function () {
     $this->putJson("/api/companies/{$company->id}/parts/{$part->id}", ['stock' => 10])->assertOk();
     $this->putJson("/api/companies/{$company->id}/parts/{$part->id}", ['stock' => 3])->assertOk();
 
-    // Sigue habiendo UNA sola fila, con el valor nuevo
     $this->assertDatabaseCount('company_part', 1);
     $this->assertDatabaseHas('company_part', ['part_id' => $part->id, 'stock' => 3]);
 });
@@ -225,8 +210,6 @@ test('quita una pieza de una empresa sin borrar la pieza (204)', function () {
     $this->assertDatabaseMissing('company_part', ['company_id' => $company->id, 'part_id' => $part->id]);
     $this->assertDatabaseHas('parts', ['id' => $part->id]);
 });
-
-// ---------------------------------------------------------------- quantity = suma del stock
 
 test('la quantity de la pieza se recalcula al asignar y quitar stock', function () {
     $part = Part::factory()->create();

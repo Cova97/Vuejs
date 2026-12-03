@@ -20,22 +20,18 @@ use App\Models\Part;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
-// La API ahora pide login. Antes de CADA test de este archivo "entramos"
-// con un usuario de prueba: Sanctum::actingAs hace como si ya tuviéramos token.
 beforeEach(function () {
     Sanctum::actingAs(User::factory()->create());
 });
-
-// ---------------------------------------------------------------- Listar
 
 test('lista las piezas paginadas de 10 en 10', function () {
     Part::factory()->count(15)->create();
 
     $response = $this->getJson('/api/parts');
 
-    $response->assertOk()                    // 200
-        ->assertJsonCount(10, 'data')        // la página 1 trae 10 piezas
-        ->assertJsonPath('meta.total', 15)   // pero en total hay 15
+    $response->assertOk()
+        ->assertJsonCount(10, 'data')
+        ->assertJsonPath('meta.total', 15)
         ->assertJsonPath('meta.last_page', 2);
 });
 
@@ -72,10 +68,8 @@ test('con ?all=1 devuelve todas las piezas sin paginar', function () {
     $this->getJson('/api/parts?all=1')
         ->assertOk()
         ->assertJsonCount(15, 'data')
-        ->assertJsonMissingPath('meta');     // sin paginación no hay "meta"
+        ->assertJsonMissingPath('meta');
 });
-
-// ---------------------------------------------------------------- Crear
 
 test('crea una pieza', function () {
     $datos = [
@@ -88,18 +82,17 @@ test('crea una pieza', function () {
 
     $response = $this->postJson('/api/parts', $datos);
 
-    $response->assertCreated()               // 201 = "creado"
+    $response->assertCreated()
         ->assertJsonPath('data.sku', 'PZ-0001')
         ->assertJsonPath('data.name', 'Balero')
-        ->assertJsonPath('data.quantity', 0); // pieza nueva: no está en ninguna empresa
+        ->assertJsonPath('data.quantity', 0);
 
-    // Además de la respuesta, revisamos que de verdad se guardó en la base.
     $this->assertDatabaseHas('parts', ['sku' => 'PZ-0001', 'name' => 'Balero']);
 });
 
 test('no crea una pieza si faltan datos obligatorios (422)', function () {
     $this->postJson('/api/parts', [])
-        ->assertUnprocessable()              // 422 = "tus datos no son válidos"
+        ->assertUnprocessable()
         ->assertJsonValidationErrors(['sku', 'name', 'price']);
 
     $this->assertDatabaseCount('parts', 0);
@@ -113,8 +106,6 @@ test('no crea una pieza con un SKU repetido ni con precio negativo (422)', funct
         ->assertJsonValidationErrors(['sku', 'price']);
 });
 
-// ---------------------------------------------------------------- Ver
-
 test('muestra una pieza', function () {
     $part = Part::factory()->create(['name' => 'Engrane']);
 
@@ -125,10 +116,8 @@ test('muestra una pieza', function () {
 });
 
 test('responde 404 si la pieza no existe', function () {
-    $this->getJson('/api/parts/9999')->assertNotFound();   // 404
+    $this->getJson('/api/parts/9999')->assertNotFound();
 });
-
-// ---------------------------------------------------------------- Actualizar
 
 test('actualiza una pieza', function () {
     $part = Part::factory()->create(['name' => 'Nombre viejo']);
@@ -153,13 +142,11 @@ test('al actualizar puede conservar su propio SKU, pero no usar el de otra pieza
         ->assertJsonValidationErrors(['sku']);
 });
 
-// ---------------------------------------------------------------- Borrar
-
 test('borra una pieza (204)', function () {
     $part = Part::factory()->create();
 
     $this->deleteJson("/api/parts/{$part->id}")
-        ->assertNoContent();                 // 204 = "listo, sin nada que mostrar"
+        ->assertNoContent();
 
     $this->assertDatabaseMissing('parts', ['id' => $part->id]);
 });
@@ -192,8 +179,6 @@ test('no borra una pieza que tiene historial de movimientos (422)', function () 
 test('borrar una pieza que no existe responde 404', function () {
     $this->deleteJson('/api/parts/9999')->assertNotFound();
 });
-
-// ---------------------------------------------------------------- quantity
 
 test('quantity es la suma del stock de la pieza en todas las empresas', function () {
     $part = Part::factory()->create();

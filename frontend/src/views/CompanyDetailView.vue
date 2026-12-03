@@ -14,16 +14,13 @@ const loading = ref(true)
 const notFound = ref(false)
 const error = ref<string | null>(null)
 
-// Cada vez que CompanyStock avisa "moved", subimos este número y
-// MovementHistory (que lo está vigilando) vuelve a cargar el historial.
 const historyKey = ref(0)
 
-// ?entrada=5 en la URL -> 5 (número). Si no viene, null.
+// ?entrada=<id de pieza> llega desde la pantalla de Alertas.
 const entryPartId = route.query.entrada ? Number(route.query.entrada) : null
 
 onMounted(async () => {
   try {
-    // GET /api/companies/{id} ya trae las piezas con su stock.
     company.value = await companiesApi.get(route.params.id as string)
   } catch (e) {
     if (e instanceof NotFoundError) notFound.value = true
@@ -71,11 +68,6 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- v-model: CompanyStock puede reemplazar "company" cuando cambia el stock -->
-    <!--
-      open-entry-for: si venimos de la pantalla de Alertas (?entrada=5),
-      CompanyStock abre solo el panel de "Registrar entrada" de esa pieza.
-    -->
     <CompanyStock v-model="company" :open-entry-for="entryPartId" @moved="historyKey++" />
 
     <MovementHistory :company-id="company.id" :reload-key="historyKey" />
@@ -83,12 +75,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.back-link {
-  display: inline-block;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
-  text-decoration: none;
-}
 .info {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

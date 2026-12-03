@@ -5,13 +5,11 @@ import { useAuth } from '@/stores/auth'
 import { useAlerts } from '@/stores/alerts'
 import { authApi } from '@/api/auth'
 
-// Menú lateral. Para agregar una sección nueva (por ejemplo Empresas)
-// basta con crear su ruta en router/index.ts y agregar un elemento aquí.
 interface NavItem {
   label: string
   icon: string
-  to?: string // si no tiene ruta, se muestra como "Próximamente"
-  showAlerts?: boolean // true = mostrar el contador de alertas junto al nombre
+  to: string
+  showAlerts?: boolean
 }
 
 const navItems: NavItem[] = [
@@ -20,18 +18,14 @@ const navItems: NavItem[] = [
   { label: 'Alertas', icon: '🔔', to: '/alerts', showAlerts: true },
 ]
 
-// Marca la sección activa: /parts y también /parts/5/edit iluminan "Piezas".
 const route = useRoute()
-const isActive = (item: NavItem) => !!item.to && route.path.startsWith(item.to)
+const isActive = (item: NavItem) => route.path.startsWith(item.to)
 
-// Sesión: el nombre del usuario y el botón de cerrar sesión.
 const router = useRouter()
 const auth = useAuth()
 
-// Contador de alertas de bajo stock (el numerito rojo junto a "Alertas").
-// Lo volvemos a pedir cada vez que cambias de página: así, si registras una
-// entrada y regresas, el número ya está al día. "immediate" = también al abrir la app.
 const alerts = useAlerts()
+// Se refresca en cada navegación para que el contador siga al día.
 watch(
   () => route.path,
   () => {
@@ -50,7 +44,6 @@ async function logout() {
 </script>
 
 <template>
-  <!-- Las páginas públicas (el login) se muestran solas, sin menú lateral. -->
   <RouterView v-if="route.meta.public" />
 
   <div v-else class="layout">
@@ -61,29 +54,23 @@ async function logout() {
       </div>
 
       <nav>
-        <template v-for="item in navItems" :key="item.label">
-          <RouterLink
-            v-if="item.to"
-            :to="item.to"
-            class="nav-link"
-            :class="{ active: isActive(item) }"
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.label"
+          :to="item.to"
+          class="nav-link"
+          :class="{ active: isActive(item) }"
+        >
+          <span class="nav-icon">{{ item.icon }}</span>
+          {{ item.label }}
+          <span
+            v-if="item.showAlerts && alerts.summary.value.total > 0"
+            class="nav-badge"
+            :title="`${alerts.summary.value.total} piezas por debajo del mínimo`"
           >
-            <span class="nav-icon">{{ item.icon }}</span>
-            {{ item.label }}
-            <span
-              v-if="item.showAlerts && alerts.summary.value.total > 0"
-              class="nav-badge"
-              :title="`${alerts.summary.value.total} piezas por debajo del mínimo`"
-            >
-              {{ alerts.summary.value.total }}
-            </span>
-          </RouterLink>
-          <span v-else class="nav-link disabled" title="Próximamente">
-            <span class="nav-icon">{{ item.icon }}</span>
-            {{ item.label }}
-            <small>Pronto</small>
+            {{ alerts.summary.value.total }}
           </span>
-        </template>
+        </RouterLink>
       </nav>
 
       <div class="session">
@@ -150,9 +137,11 @@ nav {
   color: inherit;
   text-decoration: none;
   font-size: 0.92rem;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-.nav-link:hover:not(.disabled) {
+.nav-link:hover {
   background: rgb(255 255 255 / 0.06);
   color: #fff;
 }
@@ -171,18 +160,7 @@ nav {
   font-weight: 700;
   text-align: center;
 }
-.nav-link.disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.nav-link small {
-  margin-left: auto;
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
 
-/* El bloque de sesión se va hasta abajo del menú (margin-top: auto). */
 .session {
   margin-top: auto;
   padding: 1rem 0.5rem 0;
@@ -220,7 +198,6 @@ nav {
   max-width: 1200px;
 }
 
-/* En pantallas chicas el menú pasa arriba */
 @media (max-width: 768px) {
   .layout {
     flex-direction: column;

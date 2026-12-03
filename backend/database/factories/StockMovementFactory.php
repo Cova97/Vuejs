@@ -19,7 +19,6 @@ class StockMovementFactory extends Factory
         $quantity = fake()->numberBetween(1, 50);
 
         return [
-            // Si no le pasas una pieza/empresa/usuario, la factory crea uno nuevo.
             'part_id' => Part::factory(),
             'company_id' => Company::factory(),
             'user_id' => User::factory(),

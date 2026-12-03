@@ -18,7 +18,9 @@ function onSaved() {
       <h1>Empresas</h1>
       <p>Empresas y almacenes. Entra a una para ver y ajustar su stock de piezas.</p>
     </div>
-    <button v-if="!showForm" class="btn btn-primary" @click="showForm = true">+ Nueva empresa</button>
+    <button v-if="!showForm" class="btn btn-primary" @click="showForm = true">
+      + Nueva empresa
+    </button>
   </header>
 
   <div v-if="showForm" class="card">

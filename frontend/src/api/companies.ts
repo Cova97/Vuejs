@@ -1,7 +1,6 @@
 import type { Company, CompanyInput, StockInput } from '@/types/company'
 import { request, pageQuery, type ApiResponse, type Paginated } from './http'
 
-// Igual que partsApi, pero para /api/companies.
 export const companiesApi = {
   list: (page = 1, search = '') =>
     request<Paginated<Company>>(`/api/companies?${pageQuery(page, search)}`),
@@ -22,9 +21,6 @@ export const companiesApi = {
       })
     ).data,
   remove: (id: number | string) => request<void>(`/api/companies/${id}`, { method: 'DELETE' }),
-
-  // Stock: "en la empresa X, la pieza Y tiene N unidades".
-  // Si la pieza no estaba en la empresa, la API la agrega. Devuelve la empresa con sus piezas.
   setStock: async (companyId: number, partId: number, data: StockInput) =>
     (
       await request<ApiResponse<Company>>(`/api/companies/${companyId}/parts/${partId}`, {

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,13 +16,9 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    // HasApiTokens (de Sanctum) le da al usuario el método createToken()
-    // para generar el "gafete" (token) con el que el frontend se identifica.
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -34,9 +29,6 @@ class User extends Authenticatable
         ];
     }
 
-    /**
-     * Movimientos de inventario que hizo este usuario.
-     */
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
