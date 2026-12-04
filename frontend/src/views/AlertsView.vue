@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { alertsApi } from '@/api/alerts'
-import type { PageMeta } from '@/api/http'
+import { errorMessage, type PageMeta } from '@/api/http'
 import type { StockAlert } from '@/types/alert'
 import { useAlerts } from '@/stores/alerts'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -16,18 +16,23 @@ const companyId = ref<number | null>(null) // null = todas
 
 const { summary, refresh } = useAlerts()
 
+// Solo se usa la respuesta de la última petición (ver usePaginatedSearch).
+let lastRequest = 0
+
 async function load(p = page.value) {
+  const requestId = ++lastRequest
   loading.value = true
   error.value = null
   try {
     const res = await alertsApi.list(p, companyId.value)
+    if (requestId !== lastRequest) return
     alerts.value = res.data
     meta.value = res.meta
     page.value = res.meta.current_page
   } catch (e) {
-    error.value = String(e)
+    if (requestId === lastRequest) error.value = errorMessage(e)
   } finally {
-    loading.value = false
+    if (requestId === lastRequest) loading.value = false
   }
 }
 

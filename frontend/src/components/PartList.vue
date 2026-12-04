@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { partsApi } from '@/api/parts'
-import { firstError, ValidationError } from '@/api/http'
+import { errorMessage, firstError, ValidationError } from '@/api/http'
 import type { Part } from '@/types/part'
 import { usePaginatedSearch } from '@/composables/usePaginatedSearch'
 import PaginationBar from './PaginationBar.vue'
@@ -23,7 +23,7 @@ async function remove(part: Part) {
     error.value =
       e instanceof ValidationError
         ? firstError(e.errors, 'No se pudo borrar.')
-        : `No se pudo borrar: ${e}`
+        : `No se pudo borrar. ${errorMessage(e)}`
   } finally {
     deleting.value = null
   }

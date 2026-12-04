@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { movementsApi } from '@/api/movements'
-import type { PageMeta } from '@/api/http'
+import { errorMessage, type PageMeta } from '@/api/http'
 import type { MovementType, StockMovement } from '@/types/movement'
 import PaginationBar from './PaginationBar.vue'
 
@@ -20,19 +20,24 @@ const error = ref<string | null>(null)
 
 const byCompany = computed(() => props.companyId !== undefined)
 
+// Solo se usa la respuesta de la última petición (ver usePaginatedSearch).
+let lastRequest = 0
+
 async function load(page = 1) {
+  const requestId = ++lastRequest
   loading.value = true
   error.value = null
   try {
     const res = byCompany.value
       ? await movementsApi.forCompany(props.companyId!, page)
       : await movementsApi.forPart(props.partId!, page)
+    if (requestId !== lastRequest) return
     movements.value = res.data
     meta.value = res.meta
   } catch (e) {
-    error.value = String(e)
+    if (requestId === lastRequest) error.value = errorMessage(e)
   } finally {
-    loading.value = false
+    if (requestId === lastRequest) loading.value = false
   }
 }
 

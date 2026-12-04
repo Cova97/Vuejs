@@ -1,5 +1,5 @@
 import { onMounted, ref, watch, type Ref } from 'vue'
-import type { PageMeta, Paginated } from '@/api/http'
+import { errorMessage, type PageMeta, type Paginated } from '@/api/http'
 
 /**
  * Lista paginada en el servidor con buscador (debounce de 300 ms).
@@ -14,11 +14,17 @@ export function usePaginatedSearch<T>(
   const error = ref<string | null>(null)
   const search = ref('')
 
+  // Si el usuario escribe rápido, una respuesta lenta puede llegar después de
+  // la más nueva; solo se usa la de la última petición.
+  let lastRequest = 0
+
   async function load(p = page.value): Promise<void> {
+    const requestId = ++lastRequest
     loading.value = true
     error.value = null
     try {
       const res = await fetchPage(p, search.value)
+      if (requestId !== lastRequest) return
 
       // Al borrar el último registro de la última página, esa página queda vacía.
       if (res.data.length === 0 && p > 1) return load(res.meta.last_page)
@@ -27,9 +33,9 @@ export function usePaginatedSearch<T>(
       meta.value = res.meta
       page.value = res.meta.current_page
     } catch (e) {
-      error.value = String(e)
+      if (requestId === lastRequest) error.value = errorMessage(e)
     } finally {
-      loading.value = false
+      if (requestId === lastRequest) loading.value = false
     }
   }
 

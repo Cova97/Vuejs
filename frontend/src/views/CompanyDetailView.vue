@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import CompanyStock from '@/components/CompanyStock.vue'
 import MovementHistory from '@/components/MovementHistory.vue'
 import { companiesApi } from '@/api/companies'
-import { NotFoundError } from '@/api/http'
+import { errorMessage, NotFoundError } from '@/api/http'
 import type { Company } from '@/types/company'
 
 const route = useRoute()
@@ -24,7 +24,7 @@ onMounted(async () => {
     company.value = await companiesApi.get(route.params.id as string)
   } catch (e) {
     if (e instanceof NotFoundError) notFound.value = true
-    else error.value = String(e)
+    else error.value = errorMessage(e)
   } finally {
     loading.value = false
   }

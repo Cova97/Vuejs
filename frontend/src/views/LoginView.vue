@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '@/api/auth'
-import { ValidationError } from '@/api/http'
+import { errorMessage, ValidationError } from '@/api/http'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,10 +24,8 @@ async function submit() {
   } catch (e) {
     if (e instanceof ValidationError) {
       error.value = e.errors.email?.[0] ?? e.errors.password?.[0] ?? 'Datos inválidos'
-    } else if (String(e).includes('429')) {
-      error.value = 'Demasiados intentos. Espera un minuto y vuelve a probar.'
     } else {
-      error.value = 'No se pudo conectar con el servidor. ¿Está corriendo php artisan serve?'
+      error.value = errorMessage(e)
     }
   } finally {
     loading.value = false

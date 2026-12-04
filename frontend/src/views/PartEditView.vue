@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PartForm from '@/components/PartForm.vue'
 import MovementHistory from '@/components/MovementHistory.vue'
 import { partsApi } from '@/api/parts'
-import { NotFoundError } from '@/api/http'
+import { errorMessage, NotFoundError } from '@/api/http'
 import type { Part } from '@/types/part'
 
 const route = useRoute()
@@ -20,7 +20,7 @@ onMounted(async () => {
     part.value = await partsApi.get(route.params.id as string)
   } catch (e) {
     if (e instanceof NotFoundError) notFound.value = true
-    else error.value = String(e)
+    else error.value = errorMessage(e)
   } finally {
     loading.value = false
   }

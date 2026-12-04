@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { companiesApi } from '@/api/companies'
-import { ValidationError, type ValidationErrors } from '@/api/http'
+import { errorMessage, ValidationError, type ValidationErrors } from '@/api/http'
 import type { Company, CompanyInput } from '@/types/company'
 
 const props = defineProps<{ company?: Company }>()
@@ -42,7 +42,7 @@ async function submit() {
     emit('saved', saved)
   } catch (e) {
     if (e instanceof ValidationError) errors.value = e.errors
-    else error.value = String(e)
+    else error.value = errorMessage(e)
   } finally {
     saving.value = false
   }

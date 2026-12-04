@@ -3,7 +3,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { companiesApi } from '@/api/companies'
 import { movementsApi } from '@/api/movements'
 import { partsApi } from '@/api/parts'
-import { firstError, ValidationError, type ValidationErrors } from '@/api/http'
+import { errorMessage, firstError, ValidationError, type ValidationErrors } from '@/api/http'
 import type { Company, CompanyPart } from '@/types/company'
 import type { Part } from '@/types/part'
 import type { MovementType } from '@/types/movement'
@@ -68,7 +68,7 @@ async function saveRow(row: CompanyPart) {
     company.value = await companiesApi.setStock(company.value.id, row.id, d)
     afterStockChange()
   } catch (e) {
-    error.value = e instanceof ValidationError ? firstError(e.errors) : String(e)
+    error.value = e instanceof ValidationError ? firstError(e.errors) : errorMessage(e)
   } finally {
     savingId.value = null
   }
@@ -84,7 +84,7 @@ async function removeRow(row: CompanyPart) {
     company.value = { ...company.value, parts: rows.value.filter((p) => p.id !== row.id) }
     refreshAlerts()
   } catch (e) {
-    error.value = `No se pudo quitar: ${e}`
+    error.value = `No se pudo quitar. ${errorMessage(e)}`
   } finally {
     savingId.value = null
   }
@@ -117,7 +117,7 @@ async function addPart() {
     afterStockChange()
   } catch (e) {
     if (e instanceof ValidationError) addErrors.value = e.errors
-    else error.value = String(e)
+    else error.value = errorMessage(e)
   } finally {
     adding.value = false
   }
@@ -172,7 +172,7 @@ async function saveMovement() {
     afterStockChange()
   } catch (e) {
     if (e instanceof ValidationError) moveErrors.value = e.errors
-    else error.value = String(e)
+    else error.value = errorMessage(e)
   } finally {
     moving.value = false
   }
@@ -188,7 +188,7 @@ onMounted(async () => {
   try {
     allParts.value = await partsApi.all()
   } catch (e) {
-    error.value = `No se pudieron cargar las piezas: ${e}`
+    error.value = `No se pudieron cargar las piezas. ${errorMessage(e)}`
   }
 })
 </script>
