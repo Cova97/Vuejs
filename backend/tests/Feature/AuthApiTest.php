@@ -11,6 +11,7 @@
 */
 
 use App\Models\User;
+use Database\Seeders\UserSeeder;
 
 beforeEach(function () {
     $this->user = User::factory()->create([
@@ -28,7 +29,8 @@ test('hace login con correo y contraseña correctos y regresa un token', functio
     $response->assertOk()
         ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email']])
         ->assertJsonPath('user.email', 'cova@example.com')
-        ->assertJsonMissingPath('user.password');
+        ->assertJsonMissingPath('user.password')
+        ->assertJsonMissingPath('user.created_at');
 
     $this->assertDatabaseCount('personal_access_tokens', 1);
 });
@@ -68,7 +70,11 @@ test('con el token se puede saber quién es el usuario', function () {
     $this->withToken($token)
         ->getJson('/api/user')
         ->assertOk()
-        ->assertJsonPath('email', 'cova@example.com');
+        ->assertExactJson(['data' => [
+            'id' => $this->user->id,
+            'name' => $this->user->name,
+            'email' => 'cova@example.com',
+        ]]);
 });
 
 test('sin token la API responde 401', function () {
@@ -112,4 +118,12 @@ test('el token caduca a las 8 horas', function () {
     $this->app['auth']->forgetGuards();
 
     $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
+});
+
+test('el usuario de prueba no se crea fuera de local', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    app(UserSeeder::class)->run();
+
+    $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
 });

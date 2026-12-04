@@ -15,7 +15,7 @@ Proyecto de aprendizaje: un pequeño **inventario de piezas por empresa** con un
 - **Movimientos de inventario**: cada entrada, salida o ajuste de stock queda anotado en un historial, con quién lo hizo y cuándo.
 - **Alertas de bajo stock**: una pantalla junta todas las piezas que están por debajo de su mínimo, y el menú muestra un número rojo con cuántas hay.
 - **Borrado seguro**: no se puede borrar una pieza o empresa que tenga stock o historial, para no perder el registro de lo que pasó.
-- **Tests automáticos**: 70 pruebas que revisan la API solas con `php artisan test`.
+- **Tests automáticos**: 87 pruebas que revisan la API solas con `php artisan test`.
 
 ## Tecnologías que estoy aprendiendo
 
@@ -171,7 +171,7 @@ Desde la raíz del proyecto:
 docker compose up -d
 ```
 
-Levanta MySQL en el puerto **3307** con la base `minilab`.
+Levanta MySQL en el puerto **3307** con la base `minilab`. Solo se puede conectar desde tu computadora (`127.0.0.1`), no desde otras de la red.
 
 ### 2. Backend (Laravel)
 
@@ -239,7 +239,7 @@ cd backend
 php artisan test
 ```
 
-Deben pasar las **70 pruebas**. Corren en una base **SQLite en memoria** (se crea y se borra sola en cada prueba), así que **no tocan tu MySQL**. Además, `tests/TestCase.php` tiene un seguro: si por error los tests apuntaran a otra base que no sea SQLite en memoria, se detienen antes de borrar nada.
+Deben pasar las **87 pruebas**. Corren en una base **SQLite en memoria** (se crea y se borra sola en cada prueba), así que **no tocan tu MySQL**. Además, `tests/TestCase.php` tiene un seguro: si por error los tests apuntaran a otra base que no sea SQLite en memoria, se detienen antes de borrar nada.
 
 ### 6. Dar formato al código (opcional)
 
@@ -252,6 +252,20 @@ npx prettier --write src --no-semi --single-quote --print-width 100
 ```
 
 Prettier no está instalado en el proyecto; `npx` lo descarga al momento.
+
+### 7. Antes de subir a producción
+
+En el `.env` del servidor:
+
+- `APP_ENV=production` y `APP_DEBUG=false`: con `APP_DEBUG=true` un error muestra la traza, las rutas de los archivos y las consultas SQL.
+- `LOG_LEVEL=warning` o `error`, para no llenar el log de detalles.
+- Un `APP_KEY` propio (`php artisan key:generate`) y una contraseña de base de datos que no sea `secret`.
+
+Además:
+
+- Servir todo por **HTTPS**, para que el token y las contraseñas viajen cifrados.
+- `UserSeeder` no crea el usuario de prueba fuera de local; crea tu usuario real a mano (por ejemplo con `php artisan tinker`).
+- Cambiar `allowed_origins` en `config/cors.php` por el dominio real del frontend.
 
 ## Endpoints de la API
 
@@ -347,13 +361,13 @@ Prettier no está instalado en el proyecto; `npx` lo descarga al momento.
 
 ### Tests automáticos (Pest)
 
-`php artisan test` corre 70 pruebas:
+`php artisan test` corre 87 pruebas:
 
 | Archivo | Pruebas | Qué revisa |
 | --- | --- | --- |
 | `PartApiTest.php` | 16 | Crear, listar, paginar, buscar, `?all=1`, editar y borrar piezas; validaciones (datos faltantes, SKU repetido, precio negativo); 404; que `quantity` sea la suma del stock; que no se borre una pieza con stock o historial |
 | `CompanyApiTest.php` | 17 | CRUD de empresas, RFC único y de largo correcto, paginación y búsqueda, poner/cambiar/quitar stock, que `quantity` se recalcule; que no se borre una empresa con stock o historial |
-| `AuthApiTest.php` | 9 | Login correcto, con contraseña o correo equivocados y sin datos (422); 401 sin token o con un token inventado; `/api/user`; logout que invalida el token; que los tokens caduquen |
+| `AuthApiTest.php` | 10 | Login correcto, con contraseña o correo equivocados y sin datos (422); 401 sin token o con un token inventado; `/api/user`; logout que invalida el token; que los tokens caduquen; que el usuario de prueba no se cree fuera de local |
 | `StockMovementApiTest.php` | 16 | Entradas, salidas y ajustes; que no quede stock negativo; quién hizo el movimiento; que editar o quitar stock anote un ajuste; historial por empresa y por pieza |
 | `StockAlertApiTest.php` | 10 | Que solo salgan las piezas bajo el mínimo, el orden, el filtro `?company_id=` y el resumen |
 | `ExampleTest.php` (Feature y Unit) | 2 | Los ejemplos que trae Laravel |
@@ -372,7 +386,7 @@ Prettier no está instalado en el proyecto; `npx` lo descarga al momento.
 - [x] Factories y seeders
 - [x] Nuevo diseño del frontend con menú lateral y pantallas de Empresas
 - [x] Paginación y búsqueda en el servidor
-- [x] Tests automáticos con Pest (70 pruebas)
+- [x] Tests automáticos con Pest (87 pruebas)
 - [x] Login con Laravel Sanctum (tokens Bearer)
 - [x] Probar en el navegador las pantallas de Empresas, la paginación y el login
 - [x] Movimientos de inventario (entradas, salidas, ajustes e historial)

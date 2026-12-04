@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,13 +26,13 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $user->createToken('frontend')->plainTextToken,
-            'user' => $user,
+            'user' => new UserResource($user),
         ]);
     }
 
-    public function me(Request $request): User
+    public function me(Request $request): UserResource
     {
-        return $request->user();
+        return new UserResource($request->user());
     }
 
     public function logout(Request $request): Response
