@@ -106,6 +106,21 @@ test('no crea una pieza con un SKU repetido ni con precio negativo (422)', funct
         ->assertJsonValidationErrors(['sku', 'price']);
 });
 
+test('no acepta un precio que no cabe en la base de datos (422)', function () {
+    $this->postJson('/api/parts', ['sku' => 'PZ-0001', 'name' => 'Cara', 'price' => 100000000])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['price']);
+
+    $this->postJson('/api/parts', ['sku' => 'PZ-0001', 'name' => 'Cara', 'price' => 99999999.99])
+        ->assertCreated();
+});
+
+test('los errores de validación vienen en español', function () {
+    $this->postJson('/api/parts', [])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.price.0', 'El campo precio es obligatorio.');
+});
+
 test('muestra una pieza', function () {
     $part = Part::factory()->create(['name' => 'Engrane']);
 

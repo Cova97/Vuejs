@@ -21,7 +21,7 @@ class StorePartRequest extends FormRequest
             'sku' => ['required', 'string', 'max:50', 'unique:parts,sku'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'active' => ['boolean'],
         ];
     }

@@ -12,6 +12,7 @@
 use App\Models\Company;
 use App\Models\Part;
 use App\Models\User;
+use App\Services\StockMovementService;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
@@ -189,6 +190,22 @@ test('no acepta stock negativo ni vacío (422)', function () {
     $this->putJson("/api/companies/{$company->id}/parts/{$part->id}", [])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['stock']);
+});
+
+test('no acepta stock ni mínimo arriba del máximo (422)', function () {
+    $company = Company::factory()->create();
+    $part = Part::factory()->create();
+    $max = StockMovementService::MAX_STOCK;
+
+    $this->putJson("/api/companies/{$company->id}/parts/{$part->id}", [
+        'stock' => $max + 1,
+        'min_stock' => $max + 1,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['stock', 'min_stock']);
+
+    $this->putJson("/api/companies/{$company->id}/parts/{$part->id}", ['stock' => $max])
+        ->assertOk();
 });
 
 test('asignar stock a una pieza o empresa que no existe responde 404', function () {

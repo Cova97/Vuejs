@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\StockMovementType;
+use App\Services\StockMovementService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,7 @@ class StoreStockMovementRequest extends FormRequest
 
         return [
             'type' => ['required', Rule::enum(StockMovementType::class)],
-            'quantity' => ['required', 'integer', "min:{$min}", 'max:1000000'],
+            'quantity' => ['required', 'integer', "min:{$min}", 'max:'.StockMovementService::MAX_STOCK],
             'note' => ['nullable', 'string', 'max:255'],
         ];
     }

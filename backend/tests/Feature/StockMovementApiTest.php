@@ -13,6 +13,7 @@ use App\Models\Company;
 use App\Models\Part;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\StockMovementService;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
@@ -96,6 +97,18 @@ test('no deja sacar más piezas de las que hay (422) y no cambia nada', function
 
     // La transacción no guardó nada: el stock sigue igual y no hay movimiento.
     expect(stockOf($this->company, $this->part))->toBe(2);
+    expect(StockMovement::count())->toBe(0);
+});
+
+test('una entrada no puede dejar el stock arriba del máximo (422)', function () {
+    $max = StockMovementService::MAX_STOCK;
+    $this->company->parts()->attach($this->part->id, ['stock' => $max - 1]);
+
+    $this->postJson(movementUrl($this->company, $this->part), ['type' => 'entrada', 'quantity' => 2])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['quantity']);
+
+    expect(stockOf($this->company, $this->part))->toBe($max - 1);
     expect(StockMovement::count())->toBe(0);
 });
 

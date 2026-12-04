@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/ping', function () {
     return [
         'pong' => true,
-        'php' => PHP_VERSION,
         'time' => now()->toDateTimeString(),
     ];
 });

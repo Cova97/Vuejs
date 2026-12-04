@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class StockMovementService
 {
+    public const MAX_STOCK = 1_000_000;
+
     /**
      * Cambia el stock y anota el movimiento en una sola transacción.
      *
@@ -35,6 +37,12 @@ class StockMovementService
             if ($new < 0) {
                 throw ValidationException::withMessages([
                     'quantity' => "Stock insuficiente: solo hay {$current} en esta empresa.",
+                ]);
+            }
+
+            if ($new > self::MAX_STOCK) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'El stock no puede pasar de '.number_format(self::MAX_STOCK).'; ahora hay '.number_format($current).'.',
                 ]);
             }
 
