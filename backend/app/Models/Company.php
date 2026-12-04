@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Database\Factories\CompanyFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,7 +20,28 @@ class Company extends Model
         'address',
         'phone',
         'rfc',
+        'active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'active' => 'boolean',
+        ];
+    }
+
+    /**
+     * @param  Builder<Company>  $query
+     */
+    #[Scope]
+    protected function byStatus(Builder $query, ?string $status): void
+    {
+        match ($status) {
+            'inactive' => $query->where('active', false),
+            'all' => null,
+            default => $query->where('active', true),
+        };
+    }
 
     public function parts(): BelongsToMany
     {

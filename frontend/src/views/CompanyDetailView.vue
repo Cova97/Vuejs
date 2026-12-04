@@ -15,6 +15,21 @@ const notFound = ref(false)
 const error = ref<string | null>(null)
 
 const historyKey = ref(0)
+const reactivating = ref(false)
+
+async function reactivate() {
+  if (!company.value) return
+  reactivating.value = true
+  error.value = null
+  try {
+    const updated = await companiesApi.setActive(company.value.id, true)
+    company.value = { ...company.value, active: updated.active }
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    reactivating.value = false
+  }
+}
 
 // ?entrada=<id de pieza> llega desde la pantalla de Alertas.
 const entryPartId = route.query.entrada ? Number(route.query.entrada) : null
@@ -41,20 +56,35 @@ onMounted(async () => {
     <p><RouterLink :to="{ name: 'companies' }">Volver a la lista</RouterLink></p>
   </div>
 
-  <div v-else-if="error" class="alert alert-danger">Error: {{ error }}</div>
+  <div v-else-if="error && !company" class="alert alert-danger">Error: {{ error }}</div>
 
   <template v-else-if="company">
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
     <header class="page-header">
       <div>
-        <h1>{{ company.name }}</h1>
+        <h1>
+          {{ company.name }}
+          <span v-if="!company.active" class="badge badge-muted">Desactivada</span>
+        </h1>
         <p class="mono">{{ company.rfc }}</p>
       </div>
-      <RouterLink
-        :to="{ name: 'companies.edit', params: { id: company.id } }"
-        class="btn btn-secondary"
-      >
-        Editar datos
-      </RouterLink>
+      <div class="header-actions">
+        <button
+          v-if="!company.active"
+          class="btn btn-primary"
+          :disabled="reactivating"
+          @click="reactivate"
+        >
+          {{ reactivating ? 'Reactivando...' : 'Reactivar' }}
+        </button>
+        <RouterLink
+          :to="{ name: 'companies.edit', params: { id: company.id } }"
+          class="btn btn-secondary"
+        >
+          Editar datos
+        </RouterLink>
+      </div>
     </header>
 
     <div class="card info">
@@ -75,6 +105,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
 .info {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

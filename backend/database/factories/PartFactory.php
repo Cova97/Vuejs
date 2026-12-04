@@ -20,7 +20,12 @@ class PartFactory extends Factory
             'name' => ucfirst(fake()->words(2, true)),
             'description' => fake()->optional()->sentence(),
             'price' => fake()->randomFloat(2, 1, 2000),
-            'active' => fake()->boolean(85),
+            'active' => true,
         ];
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(['active' => false]);
     }
 }

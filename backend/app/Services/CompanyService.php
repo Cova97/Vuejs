@@ -17,9 +17,13 @@ class CompanyService
         private readonly StockMovementService $movements,
     ) {}
 
-    public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
+    /**
+     * $status: 'active' (por defecto), 'inactive' o 'all'.
+     */
+    public function paginate(?string $search, ?string $status = null, int $perPage = 10): LengthAwarePaginator
     {
         return Company::query()
+            ->byStatus($status)
             ->when($search, function (Builder $query, string $search) {
                 $query->where(function (Builder $q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -65,11 +69,18 @@ class CompanyService
 
         if ($hasStock || $hasHistory) {
             throw ValidationException::withMessages([
-                'company' => 'No se puede borrar: la empresa tiene stock o movimientos en el historial.',
+                'company' => 'No se puede borrar: la empresa tiene stock o movimientos en el historial. Mejor desactívala.',
             ]);
         }
 
         $company->delete();
+    }
+
+    public function setActive(Company $company, bool $active): Company
+    {
+        $company->update(['active' => $active]);
+
+        return $company;
     }
 
     /**
@@ -80,6 +91,8 @@ class CompanyService
      */
     public function setStock(Company $company, Part $part, array $data, ?User $user = null): Company
     {
+        $this->movements->ensureActive($company, $part);
+
         DB::transaction(function () use ($company, $part, $data, $user) {
             $before = (int) $this->movements->lockStock($company, $part);
 

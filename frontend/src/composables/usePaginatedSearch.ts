@@ -1,11 +1,12 @@
 import { onMounted, ref, watch, type Ref } from 'vue'
-import { errorMessage, type PageMeta, type Paginated } from '@/api/http'
+import { errorMessage, type PageMeta, type Paginated, type StatusFilter } from '@/api/http'
 
 /**
- * Lista paginada en el servidor con buscador (debounce de 300 ms).
+ * Lista paginada en el servidor con buscador (debounce de 300 ms) y filtro
+ * de activos/inactivos.
  */
 export function usePaginatedSearch<T>(
-  fetchPage: (page: number, search: string) => Promise<Paginated<T>>,
+  fetchPage: (page: number, search: string, status: StatusFilter) => Promise<Paginated<T>>,
 ) {
   const items = ref([]) as Ref<T[]>
   const meta = ref<PageMeta | null>(null)
@@ -13,6 +14,7 @@ export function usePaginatedSearch<T>(
   const loading = ref(true)
   const error = ref<string | null>(null)
   const search = ref('')
+  const status = ref<StatusFilter>('active')
 
   // Si el usuario escribe rápido, una respuesta lenta puede llegar después de
   // la más nueva; solo se usa la de la última petición.
@@ -23,7 +25,7 @@ export function usePaginatedSearch<T>(
     loading.value = true
     error.value = null
     try {
-      const res = await fetchPage(p, search.value)
+      const res = await fetchPage(p, search.value, status.value)
       if (requestId !== lastRequest) return
 
       // Al borrar el último registro de la última página, esa página queda vacía.
@@ -45,7 +47,9 @@ export function usePaginatedSearch<T>(
     timer = setTimeout(() => load(1), 300)
   })
 
+  watch(status, () => load(1))
+
   onMounted(() => load())
 
-  return { items, meta, loading, error, search, load }
+  return { items, meta, loading, error, search, status, load }
 }

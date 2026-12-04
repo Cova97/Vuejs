@@ -27,6 +27,8 @@ const rows = computed(() => company.value.parts ?? [])
 const error = ref<string | null>(null)
 
 const isLow = (row: CompanyPart) => row.stock < row.min_stock
+// El servidor rechaza mover stock de piezas o empresas desactivadas.
+const canMove = (row: CompanyPart) => company.value.active && row.active
 const lowCount = computed(() => rows.value.filter(isLow).length)
 
 const drafts = reactive<Record<number, { stock: number; min_stock: number }>>({})
@@ -205,7 +207,11 @@ onMounted(async () => {
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
-    <form class="add-row" @submit.prevent="addPart">
+    <div v-if="!company.active" class="alert alert-warning">
+      Esta empresa está desactivada: puedes ver su stock e historial, pero no moverlo.
+    </div>
+
+    <form v-if="company.active" class="add-row" @submit.prevent="addPart">
       <div class="field grow">
         <label for="new-part">Pieza</label>
         <select
@@ -325,7 +331,10 @@ onMounted(async () => {
         <tbody>
           <tr v-for="row in rows" :key="row.id" :class="{ low: isLow(row) }">
             <td class="mono">{{ row.sku }}</td>
-            <td>{{ row.name }}</td>
+            <td>
+              {{ row.name }}
+              <span v-if="!row.active" class="badge badge-muted">Desactivada</span>
+            </td>
             <td class="num">
               <input
                 v-if="drafts[row.id]"
@@ -333,6 +342,7 @@ onMounted(async () => {
                 type="number"
                 min="0"
                 class="input cell-input"
+                :disabled="!canMove(row)"
               />
             </td>
             <td class="num">
@@ -342,6 +352,7 @@ onMounted(async () => {
                 type="number"
                 min="0"
                 class="input cell-input"
+                :disabled="!canMove(row)"
               />
             </td>
             <td>
@@ -353,7 +364,7 @@ onMounted(async () => {
               <button
                 class="btn btn-secondary btn-sm"
                 title="Registrar entrada"
-                :disabled="savingId === row.id"
+                :disabled="savingId === row.id || !canMove(row)"
                 @click="openMovement(row, 'entrada')"
               >
                 + Entrada
@@ -361,7 +372,7 @@ onMounted(async () => {
               <button
                 class="btn btn-secondary btn-sm"
                 title="Registrar salida"
-                :disabled="savingId === row.id || row.stock === 0"
+                :disabled="savingId === row.id || row.stock === 0 || !canMove(row)"
                 @click="openMovement(row, 'salida')"
               >
                 − Salida

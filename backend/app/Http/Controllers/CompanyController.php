@@ -12,6 +12,7 @@ use App\Services\CompanyService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 class CompanyController extends Controller
 {
@@ -21,9 +22,11 @@ class CompanyController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate(['status' => ['nullable', Rule::in(['active', 'inactive', 'all'])]]);
+
         $search = $request->string('search')->trim()->value();
 
-        return CompanyResource::collection($this->companies->paginate($search));
+        return CompanyResource::collection($this->companies->paginate($search, $request->query('status')));
     }
 
     public function store(StoreCompanyRequest $request): CompanyResource
@@ -39,6 +42,16 @@ class CompanyController extends Controller
     public function update(UpdateCompanyRequest $request, Company $company): CompanyResource
     {
         return new CompanyResource($this->companies->update($company, $request->validated()));
+    }
+
+    public function deactivate(Company $company): CompanyResource
+    {
+        return new CompanyResource($this->companies->setActive($company, false));
+    }
+
+    public function activate(Company $company): CompanyResource
+    {
+        return new CompanyResource($this->companies->setActive($company, true));
     }
 
     public function destroy(Company $company): Response

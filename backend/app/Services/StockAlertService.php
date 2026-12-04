@@ -8,13 +8,18 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Una alerta es una fila de company_part con stock menor que su min_stock.
+ * Una alerta es una fila de company_part con stock menor que su min_stock,
+ * de una pieza y una empresa activas.
  */
 class StockAlertService
 {
     private function query(?int $companyId = null): Builder
     {
         return DB::table('company_part')
+            ->join('companies', 'companies.id', '=', 'company_part.company_id')
+            ->join('parts', 'parts.id', '=', 'company_part.part_id')
+            ->where('companies.active', true)
+            ->where('parts.active', true)
             ->whereColumn('company_part.stock', '<', 'company_part.min_stock')
             ->when($companyId, fn (Builder $q) => $q->where('company_part.company_id', $companyId));
     }
@@ -25,8 +30,6 @@ class StockAlertService
     public function paginate(?int $companyId = null, int $perPage = 10): LengthAwarePaginator
     {
         return $this->query($companyId)
-            ->join('companies', 'companies.id', '=', 'company_part.company_id')
-            ->join('parts', 'parts.id', '=', 'company_part.part_id')
             ->select([
                 'company_part.company_id',
                 'companies.name as company_name',
@@ -52,7 +55,6 @@ class StockAlertService
     public function summary(): array
     {
         $companies = $this->query()
-            ->join('companies', 'companies.id', '=', 'company_part.company_id')
             ->groupBy('companies.id', 'companies.name')
             ->orderBy('companies.name')
             ->get([

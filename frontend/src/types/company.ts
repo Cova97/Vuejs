@@ -4,6 +4,7 @@ export interface Company {
   address: string | null
   phone: string | null
   rfc: string
+  active: boolean
   // Solo viene en el detalle, no en el listado.
   parts?: CompanyPart[]
 }
@@ -12,6 +13,7 @@ export interface CompanyPart {
   id: number // id de la pieza, no de la fila de company_part
   sku: string
   name: string
+  active: boolean
   stock: number
   min_stock: number
 }

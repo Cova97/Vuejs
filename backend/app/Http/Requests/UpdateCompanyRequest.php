@@ -29,6 +29,7 @@ class UpdateCompanyRequest extends FormRequest
                 'between:12,13',
                 Rule::unique('companies', 'rfc')->ignore($this->route('company')),
             ],
+            'active' => ['boolean'],
         ];
     }
 }

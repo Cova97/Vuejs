@@ -20,6 +20,12 @@ class CompanyFactory extends Factory
             'address' => fake()->address(),
             'phone' => fake()->phoneNumber(),
             'rfc' => fake()->unique()->bothify('???######???'),
+            'active' => true,
         ];
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(['active' => false]);
     }
 }

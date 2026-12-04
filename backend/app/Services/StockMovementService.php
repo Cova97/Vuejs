@@ -25,6 +25,8 @@ class StockMovementService
         $type = StockMovementType::from($data['type']);
         $amount = (int) $data['quantity'];
 
+        $this->ensureActive($company, $part);
+
         return DB::transaction(function () use ($company, $part, $user, $type, $amount, $data) {
             $current = (int) $this->lockStock($company, $part);
 
@@ -56,6 +58,25 @@ class StockMovementService
 
             return $this->log($company, $part, $user, $type, $new - $current, $new, $data['note'] ?? null);
         });
+    }
+
+    /**
+     * Una pieza o empresa desactivada conserva su historial, pero ya no recibe
+     * movimientos; hay que reactivarla primero.
+     */
+    public function ensureActive(Company $company, Part $part): void
+    {
+        if (! $company->active) {
+            throw ValidationException::withMessages([
+                'company' => "La empresa {$company->name} está desactivada. Reactívala para mover su stock.",
+            ]);
+        }
+
+        if (! $part->active) {
+            throw ValidationException::withMessages([
+                'part' => "La pieza {$part->sku} está desactivada. Reactívala para mover su stock.",
+            ]);
+        }
     }
 
     /**

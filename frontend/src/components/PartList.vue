@@ -6,8 +6,17 @@ import type { Part } from '@/types/part'
 import { usePaginatedSearch } from '@/composables/usePaginatedSearch'
 import PaginationBar from './PaginationBar.vue'
 
-const { items: parts, meta, loading, error, search, load } = usePaginatedSearch(partsApi.list)
+const {
+  items: parts,
+  meta,
+  loading,
+  error,
+  search,
+  status,
+  load,
+} = usePaginatedSearch(partsApi.list)
 const deleting = ref<number | null>(null)
+const toggling = ref<number | null>(null)
 
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 
@@ -29,6 +38,22 @@ async function remove(part: Part) {
   }
 }
 
+async function toggleActive(part: Part) {
+  const action = part.active ? 'Desactivar' : 'Reactivar'
+  if (part.active && !confirm(`¿Desactivar ${part.name}? Su historial se conserva.`)) return
+
+  toggling.value = part.id
+  error.value = null
+  try {
+    await partsApi.setActive(part.id, !part.active)
+    await load()
+  } catch (e) {
+    error.value = `No se pudo ${action.toLowerCase()}. ${errorMessage(e)}`
+  } finally {
+    toggling.value = null
+  }
+}
+
 defineExpose({ load })
 </script>
 
@@ -39,17 +64,31 @@ defineExpose({ load })
         Listado
         <span v-if="meta" class="badge badge-muted">{{ meta.total }}</span>
       </h2>
-      <input
-        v-model="search"
-        class="input search"
-        type="search"
-        placeholder="Buscar por SKU o nombre..."
-      />
+      <div class="filters">
+        <select v-model="status" class="input" aria-label="Estado">
+          <option value="active">Activas</option>
+          <option value="inactive">Desactivadas</option>
+          <option value="all">Todas</option>
+        </select>
+        <input
+          v-model="search"
+          class="input search"
+          type="search"
+          placeholder="Buscar por SKU o nombre..."
+        />
+      </div>
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
     <p v-if="loading && !meta" class="muted">Cargando...</p>
+
+    <div
+      v-else-if="parts.length === 0 && !search.trim() && status === 'inactive'"
+      class="empty-state"
+    >
+      No hay piezas desactivadas.
+    </div>
 
     <div v-else-if="parts.length === 0 && !search.trim()" class="empty-state">
       Aún no hay piezas registradas. Crea la primera con <strong>+ Nueva pieza</strong>.
@@ -85,7 +124,7 @@ defineExpose({ load })
             <td class="num">{{ money.format(Number(part.price)) }}</td>
             <td>
               <span class="badge" :class="part.active ? 'badge-success' : 'badge-muted'">
-                {{ part.active ? 'Activa' : 'Inactiva' }}
+                {{ part.active ? 'Activa' : 'Desactivada' }}
               </span>
             </td>
             <td class="actions">
@@ -95,6 +134,13 @@ defineExpose({ load })
               >
                 Editar
               </RouterLink>
+              <button
+                class="btn btn-secondary btn-sm"
+                :disabled="toggling === part.id"
+                @click="toggleActive(part)"
+              >
+                {{ part.active ? 'Desactivar' : 'Reactivar' }}
+              </button>
               <button
                 class="btn btn-danger btn-sm"
                 :disabled="deleting === part.id"
@@ -122,6 +168,13 @@ defineExpose({ load })
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+.filters {
+  display: flex;
+  gap: 0.5rem;
+}
+.filters select {
+  width: auto;
 }
 .search {
   max-width: 280px;

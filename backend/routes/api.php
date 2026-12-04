@@ -24,6 +24,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('parts', PartController::class);
     Route::apiResource('companies', CompanyController::class);
 
+    Route::patch('parts/{part}/deactivate', [PartController::class, 'deactivate']);
+    Route::patch('parts/{part}/activate', [PartController::class, 'activate']);
+    Route::patch('companies/{company}/deactivate', [CompanyController::class, 'deactivate']);
+    Route::patch('companies/{company}/activate', [CompanyController::class, 'activate']);
+
     Route::put('companies/{company}/parts/{part}', [CompanyController::class, 'updateStock']);
     Route::delete('companies/{company}/parts/{part}', [CompanyController::class, 'removePart']);
 

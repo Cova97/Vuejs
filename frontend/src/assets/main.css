@@ -298,6 +298,10 @@ textarea.input {
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }
+.alert-warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
 .empty-state {
   text-align: center;
   padding: 2.5rem 1rem;

@@ -10,6 +10,7 @@ use App\Services\PartService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 class PartController extends Controller
 {
@@ -26,9 +27,11 @@ class PartController extends Controller
             return PartResource::collection($this->parts->all());
         }
 
+        $request->validate(['status' => ['nullable', Rule::in(['active', 'inactive', 'all'])]]);
+
         $search = $request->string('search')->trim()->value();
 
-        return PartResource::collection($this->parts->paginate($search));
+        return PartResource::collection($this->parts->paginate($search, $request->query('status')));
     }
 
     public function store(StorePartRequest $request): PartResource
@@ -44,6 +47,16 @@ class PartController extends Controller
     public function update(UpdatePartRequest $request, Part $part): PartResource
     {
         return new PartResource($this->parts->update($part, $request->validated()));
+    }
+
+    public function deactivate(Part $part): PartResource
+    {
+        return new PartResource($this->parts->setActive($part, false));
+    }
+
+    public function activate(Part $part): PartResource
+    {
+        return new PartResource($this->parts->setActive($part, true));
     }
 
     public function destroy(Part $part): Response

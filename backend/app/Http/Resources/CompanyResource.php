@@ -22,10 +22,12 @@ class CompanyResource extends JsonResource
             'address' => $this->address,
             'phone' => $this->phone,
             'rfc' => $this->rfc,
+            'active' => $this->active,
             'parts' => $this->whenLoaded('parts', fn () => $this->parts->map(fn ($part) => [
                 'id' => $part->id,
                 'sku' => $part->sku,
                 'name' => $part->name,
+                'active' => $part->active,
                 'stock' => $part->pivot->stock,
                 'min_stock' => $part->pivot->min_stock,
             ])),

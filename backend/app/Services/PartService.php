@@ -10,19 +10,25 @@ use Illuminate\Validation\ValidationException;
 
 class PartService
 {
-    public function paginate(?string $search, int $perPage = 10): LengthAwarePaginator
+    /**
+     * $status: 'active' (por defecto), 'inactive' o 'all'.
+     */
+    public function paginate(?string $search, ?string $status = null, int $perPage = 10): LengthAwarePaginator
     {
         return $this->query($search)
+            ->byStatus($status)
             ->paginate($perPage)
             ->withQueryString();
     }
 
     /**
+     * Solo las activas: es la lista para agregar piezas al stock de una empresa.
+     *
      * @return Collection<int, Part>
      */
     public function all(): Collection
     {
-        return $this->query(null)->get();
+        return $this->query(null)->byStatus('active')->get();
     }
 
     /**
@@ -77,10 +83,17 @@ class PartService
 
         if ($hasStock || $hasHistory) {
             throw ValidationException::withMessages([
-                'part' => 'No se puede borrar: la pieza tiene stock o movimientos en el historial. Mejor márcala como inactiva.',
+                'part' => 'No se puede borrar: la pieza tiene stock o movimientos en el historial. Mejor desactívala.',
             ]);
         }
 
         $part->delete();
+    }
+
+    public function setActive(Part $part, bool $active): Part
+    {
+        $part->update(['active' => $active]);
+
+        return $this->withQuantity($part);
     }
 }
